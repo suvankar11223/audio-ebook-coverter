@@ -3,6 +3,15 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const state = { projects: [], active: null, toastTimer: null, health: null };
 const dialog = $("#new-dialog");
 const audio = $("#source-audio");
+let renewingAudio=false;
+audio.addEventListener('error',async()=>{
+  if(!state.health?.auth_required||!state.active||renewingAudio)return;
+  renewingAudio=true;
+  const projectId=state.active.id;
+  try{const link=await api(`/api/projects/${projectId}/audio-link`);if(state.active?.id===projectId)audio.src=link.url;}
+  catch(error){toast(error.message,true);}
+  finally{setTimeout(()=>{renewingAudio=false;},5000);}
+});
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -55,7 +64,7 @@ function renderEditor() {
   $("#project-stage").textContent = statusLabel(project); $("#project-duration").textContent = `${project.chunks.length}ଟି ଅଡିଓ ଅଂଶ`;
   $("#stage-message").textContent = project.error_message ? `${project.stage_message} ${project.error_message}` : project.stage_message;
   const percent = project.status === "ready_for_transcription" || project.status === "transcript_review" ? 58 : project.status === "processing" ? 35 : project.status === "failed" ? 12 : 8;
-  $("#progress-fill").style.width = `${percent}%`; const audioUrl = `/api/projects/${project.id}/audio`; if (audio.getAttribute("src") !== audioUrl) audio.src = audioUrl;
+  $("#progress-fill").style.width = `${percent}%`; const audioUrl = `/api/projects/${project.id}/audio`; if (!state.health?.auth_required && audio.getAttribute("src") !== audioUrl) audio.src = audioUrl; if (state.health?.auth_required && audio.dataset.project !== project.id) { audio.dataset.project=project.id; api(`/api/projects/${project.id}/audio-link`).then(link=>{if(state.active?.id===project.id)audio.src=link.url;}).catch(error=>toast(error.message,true)); }
   const canRestart = project.status === "failed" || (project.status === "uploaded" && !project.chunks.length);
   $("#retry-project").classList.toggle("hidden", !canRestart);
   $("#retry-project").textContent = project.status === "uploaded" ? "ଧ୍ୱନି ପ୍ରସ୍ତୁତ କରନ୍ତୁ ↗" : "ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ ↻";

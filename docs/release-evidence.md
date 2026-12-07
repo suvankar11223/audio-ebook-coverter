@@ -1,5 +1,7 @@
 # Deployment foundation validation — 8 December 2026
 
+Cloud-preview update: 24 backend tests passed; desktop and narrow Edge/Chromium workflows passed with larger typography and real downloads. Real Supabase Auth, two-user API/Data API/private-object isolation, playback tamper rejection, FFmpeg preparation, persistent job creation, original restoration, and EPUB/DOCX restoration after cache removal passed using temporary fixtures, which were cleaned up. Python and npm runtime audits reported no known vulnerabilities at check time. See [cloud setup](cloud-setup.md). The earlier 19-test/remote-CI evidence below belongs to the preceding foundation commit; it does not validate the current unmerged cloud changes.
+
 ## Executed locally
 
 | Check | Observed result |

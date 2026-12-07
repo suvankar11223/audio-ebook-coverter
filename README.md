@@ -4,7 +4,7 @@ A local-first Odia audio publishing studio. It prepares long recordings, can tra
 
 Deployment work is tracked in [deployment.md](docs/deployment.md), automated checks in [testing.md](docs/testing.md), and offline backup/restore in [recovery-runbook.md](docs/recovery-runbook.md). Run `docker compose up --build -d` for the local Linux container. Runtime package versions are pinned in `requirements.lock`; direct dependency names are in `requirements.in`. The container base and operating-system security packages are updated at build time and are not a byte-for-byte image lock.
 
-**Public deployment is intentionally blocked:** `APP_ENV=production` returns HTTP 503 until authentication, durable storage/jobs, migrations, and quality acceptance are implemented. CI configuration and a Render blueprint do not establish production readiness. The production workflow reports the missing requirements instead of deploying an unprotected pilot.
+**Public deployment is intentionally blocked:** the private Supabase preview now implements Auth, ownership/RLS, private storage, persistent jobs, and migrations. `APP_ENV=production` still returns HTTP 503 pending hosted staging, long-recording recovery/load acceptance, browser upload resume, and native Odia acceptance. See [cloud setup and verified limits](docs/cloud-setup.md).
 
 This repository is a working pilot foundation. It does not claim that AI editorial generation, literary quality, or knowledge-completeness has been validated. Chapters and literary paragraphs are written or reviewed by the editor; the application stores their source links and checks those links before export.
 
@@ -46,7 +46,7 @@ See `.env.example` for limits and chunk settings. Leave `SARVAM_API_KEY` empty t
 
 `app/main.py` exposes project, recording, transcript, chapter, source verification, and export routes. `app/services/audio_processing.py` handles FFmpeg probing, normalization, silence detection, and chunk creation. `app/services/transcription.py` is the Sarvam adapter. `app/services/publishing.py` writes EPUB and DOCX. SQLAlchemy stores project metadata, transcript segments, chapters, content blocks, source IDs, chunk checkpoints, and stage status.
 
-The HTTP background task runner is suitable for a local pilot. For a multi-user deployment, replace it with a durable worker/queue, add Alembic migrations, authentication, authorization, encrypted object storage, quota and retention controls, structured logs, monitoring, and a provider-cost budget before exposing the service beyond localhost. Bind to `127.0.0.1` unless those controls are in place.
+Local mode uses HTTP background tasks and SQLite. Supabase mode uses authenticated ownership, RLS, versioned SQL migrations, private part manifests, an 850 MiB storage reservation budget, and persistent leased jobs. See [cloud setup](docs/cloud-setup.md) for configuration, tested behavior, and remaining public-release requirements. Bind local operation to `127.0.0.1`.
 
 ## Odia quality and feasibility work still required
 

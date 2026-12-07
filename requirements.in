@@ -5,3 +5,5 @@ pydantic-settings
 python-multipart
 python-docx
 httpx
+supabase==2.34.1
+psycopg[binary]==3.3.0

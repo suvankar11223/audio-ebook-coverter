@@ -1,3 +1,10 @@
+FROM node:22-slim AS client
+WORKDIR /client
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY scripts/build_client.mjs scripts/build_client.mjs
+RUN npm run build
+
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
@@ -5,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-no
 COPY requirements.txt requirements.lock ./
 RUN pip install -r requirements.txt
 COPY app ./app
+COPY --from=client /client/app/static/vendor/supabase.js ./app/static/vendor/supabase.js
 COPY scripts ./scripts
 RUN mkdir -p /usr/local/share/fonts/studio && cp app/static/fonts/*.ttf /usr/local/share/fonts/studio/ && fc-cache -f
 RUN useradd --create-home --uid 10001 studio && mkdir -p /app/data && chown -R studio:studio /app

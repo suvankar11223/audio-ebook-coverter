@@ -1,0 +1,8 @@
+{
+  "name": "katharu-pustaka-client",
+  "version": "0.3.0",
+  "private": true,
+  "scripts": {"build": "node scripts/build_client.mjs"},
+  "dependencies": {"@supabase/supabase-js": "2.120.0"},
+  "devDependencies": {"esbuild": "0.28.2", "supabase": "3.5.0"}
+}

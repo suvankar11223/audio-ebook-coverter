@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 def main():
     with tempfile.TemporaryDirectory(prefix="katharu-check-") as directory:
         os.environ["DATA_DIR"] = directory
+        os.environ["DATA_BACKEND"] = "local"
         os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(directory) / "check.db")
         os.environ["SARVAM_API_KEY"] = ""
         from fastapi.testclient import TestClient

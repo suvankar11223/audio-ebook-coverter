@@ -7,6 +7,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 _storage = tempfile.TemporaryDirectory(prefix="katharu-tests-")
 os.environ["APP_ENV"] = "test"
+os.environ["DATA_BACKEND"] = "local"
 os.environ["DATA_DIR"] = _storage.name
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_storage.name) / "tests.db")
 os.environ["SARVAM_API_KEY"] = ""
