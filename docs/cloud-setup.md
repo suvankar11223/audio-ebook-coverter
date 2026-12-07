@@ -13,7 +13,7 @@ Users go straight to the library and upload a recording. The form asks only for 
 
 ## Persistence and limits
 
-Original recordings, prepared chunks, and generated EPUB/DOCX artifacts are stored in private buckets. Deterministic keys and SHA-256 manifests split backend transfers into parts no larger than 40 MiB. A backend retry reuses acknowledged parts. Missing local originals and finished ebooks restore from their manifests; each part and complete recording is checked before replacing the cache file. Downloads and audio use the browser's same-origin private workspace cookie.
+Original recordings, prepared chunks, and generated EPUB/DOCX artifacts are stored in private buckets. Deterministic keys and SHA-256 manifests split backend transfers into parts no larger than 40 MiB. A backend retry reuses acknowledged parts. Missing local originals and finished ebooks restore from their manifests; each part and complete recording is checked before replacing the cache file. Downloads and audio use the browser's same-origin private workspace cookie. MPEG/MPG originals are preserved; browser playback uses prepared PCM WAV audio for compatibility, rebuilding that derivative from the private original if its cache is missing.
 
 Prepare/transcribe jobs persist status, attempts and expiring leases. One job runs at a time. Heartbeats renew a running lease; a restarted worker reclaims expired work. Completed transcript chunks are checkpoints. Recovery stops after five failed acquisitions and exposes a manual retry. A sleeping host executes no work; it can resume only after waking and dependencies become available. Provider calls can repeat across a crash before their checkpoint commits; no exactly-once billing guarantee is made.
 

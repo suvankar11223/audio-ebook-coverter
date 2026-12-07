@@ -15,10 +15,10 @@ permissionFields.innerHTML = `<label class="check-line"><input type="checkbox" n
 $('.consent-note', setup).replaceWith(permissionFields);
 custom.append($('input[name=local_only]',setup).closest('label'));
 $('label[for=project-title]',setup).textContent='ପୁସ୍ତକର ନାମ · Optional';
-$('.upload-drop strong').textContent='ଅଡିଓ କିମ୍ବା MP4 ଭିଡିଓ ବାଛନ୍ତୁ';
+$('.upload-drop strong').textContent='ଅଡିଓ କିମ୍ବା MP4 / MPEG ଭିଡିଓ ବାଛନ୍ତୁ';
 // Let Windows show all files, including MP4; validate the selected file ourselves.
 $('#audio-file').removeAttribute('accept');
-$('.upload-drop small').textContent = 'MP3 · WAV · M4A · MP4 · OGG · OPUS · WebM';
+$('.upload-drop small').textContent = 'MP3 · WAV · M4A · MP4 · MPEG · MPG · OGG · OPUS · WebM';
 $('#project-title').required = false;
 $('#project-title').placeholder = 'ପୁସ୍ତକର ନାମ (ପରେ ମଧ୍ୟ ବଦଳାଇପାରିବେ)';
 function categoryDefaults() {

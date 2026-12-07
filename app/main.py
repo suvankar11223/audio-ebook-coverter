@@ -23,7 +23,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Chapter, ContentBlock, KnowledgeUnit, Project, TranscriptSegment, EditorialVersion, ProjectPreferences
 from app.schemas import BlockInput, ChapterInput, DraftSelection, KnowledgeInput, SegmentBatch, SegmentEdit, SourceSelection, ProjectSettings
-from app.services.audio_processing import preprocess
+from app.services.audio_processing import preprocess, browser_playback
 from app.services.publishing import make_docx, make_epub
 from app.services.transcription import sentence_segments, transcribe_chunks
 from app.services.editorial_ai import EditorialAIError, draft_paragraphs, suggest_knowledge
@@ -80,7 +80,7 @@ async def production_gate(request: Request, call_next):
         response.headers['Cache-Control']='private, no-store'
     return response
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static"), name="assets")
-ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".mp4", ".ogg", ".opus", ".webm"}
+ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".mp4", ".mpeg", ".mpg", ".ogg", ".opus", ".webm"}
 
 
 def require_cloud_permission(db: Session, project_id: str):
@@ -180,7 +180,7 @@ async def upload_project(
         raise HTTPException(422, "Confirm that you have permission to process this recording.")
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
-        raise HTTPException(415, "ଏହି ଫର୍ମାଟ୍ ଚାଲିବ: MP3, WAV, M4A କିମ୍ବା MP4।")
+        raise HTTPException(415, "Supported recordings: MP3, WAV, M4A, MP4, MPEG, MPG, OGG, OPUS, WebM.")
     if not title.strip() or len(title) > 240:
         raise HTTPException(422, "ପୁସ୍ତକର ନାମ ୧–୨୪୦ ଅକ୍ଷର ମଧ୍ୟରେ ଦିଅନ୍ତୁ।")
     project_id = str(uuid4())
@@ -281,9 +281,9 @@ def get_audio(project_id: str, db: Session = Depends(get_db)):
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(404, "Recording not found")
-    try:path=ensure_original(project)
+    try:path=browser_playback(ensure_original(project),settings.working_dir/project.id)
     except Exception:raise HTTPException(503,"Recording is temporarily unavailable; completed data remains saved.") from None
-    return FileResponse(path, media_type=mimetypes.guess_type(project.original_filename)[0] or "application/octet-stream")
+    return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
 
 
 @app.get("/api/projects/{project_id}/preferences")

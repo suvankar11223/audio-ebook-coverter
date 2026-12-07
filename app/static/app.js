@@ -56,7 +56,7 @@ function renderEditor() {
   $("#project-stage").textContent = statusLabel(project); $("#project-duration").textContent = `${project.chunks.length}ଟି ଅଡିଓ ଅଂଶ`;
   $("#stage-message").textContent = project.error_message ? `${project.stage_message} ${project.error_message}` : project.stage_message;
   const percent = project.status === "ready_for_transcription" || project.status === "transcript_review" ? 58 : project.status === "processing" ? 35 : project.status === "failed" ? 12 : 8;
-  $("#progress-fill").style.width = `${percent}%`; const audioUrl = `/api/projects/${project.id}/audio`; if(audio.getAttribute("src")!==audioUrl)audio.src=audioUrl;
+  $("#progress-fill").style.width = `${percent}%`; const audioUrl = `/api/projects/${project.id}/audio`; const isMpeg=/\.(mpeg|mpg)$/i.test(project.original_filename); if((!isMpeg||!["uploaded","processing"].includes(project.status))&&audio.getAttribute("src")!==audioUrl)audio.src=audioUrl;
   const canRestart = project.status === "failed" || (project.status === "uploaded" && !project.chunks.length);
   $("#retry-project").classList.toggle("hidden", !canRestart);
   $("#retry-project").textContent = project.status === "uploaded" ? "ଧ୍ୱନି ପ୍ରସ୍ତୁତ କରନ୍ତୁ ↗" : "ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ ↻";
@@ -163,17 +163,17 @@ async function download(format) { if(!state.active)return;try{const response=awa
 function openNewDialog(){dialog.showModal();setTimeout(()=>$("#project-title").focus(),60);}
 $("#new-book").addEventListener("click",openNewDialog);$("#empty-new").addEventListener("click",openNewDialog);$$("[data-close]").forEach(button=>button.addEventListener("click",()=>dialog.close()));$("#new-project-form").addEventListener("submit",createProject);
 function recordingIsValid(file){
-  if(!file){toast('ଅଡିଓ କିମ୍ବା MP4 ଭିଡିଓ ବାଛନ୍ତୁ।',true);return false;}
-  if(!/\.(mp3|wav|m4a|mp4|ogg|opus|webm)$/i.test(file.name)){toast('Choose an MP4 video or MP3, WAV, M4A, OGG, OPUS, or WebM recording.',true);return false;}
+  if(!file){toast('ଅଡିଓ କିମ୍ବା MP4 / MPEG ଭିଡିଓ ବାଛନ୍ତୁ।',true);return false;}
+  if(!/\.(mp3|wav|m4a|mp4|mpeg|mpg|ogg|opus|webm)$/i.test(file.name)){toast('Choose an MP4, MPEG/MPG video or MP3, WAV, M4A, OGG, OPUS, or WebM recording.',true);return false;}
   if(file.size>500*1024*1024){toast('ଫାଇଲ୍ 500 MB ଠାରୁ ବଡ଼। Choose a smaller recording.',true);return false;}
   return true;
 }
-$("#audio-file").addEventListener("change",event=>{const file=event.target.files[0];if(recordingIsValid(file))$("#file-label").textContent=file.name;else{event.target.value='';$("#file-label").textContent='ଅଡିଓ କିମ୍ବା MP4 ଭିଡିଓ ବାଛନ୍ତୁ';}});
+$("#audio-file").addEventListener("change",event=>{const file=event.target.files[0];if(recordingIsValid(file))$("#file-label").textContent=file.name;else{event.target.value='';$("#file-label").textContent='ଅଡିଓ କିମ୍ବା MP4 / MPEG ଭିଡିଓ ବାଛନ୍ତୁ';}});
 const dropZone=$(".upload-drop");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging");}));["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging");if(name==="drop"&&event.dataTransfer.files.length){$("#audio-file").files=event.dataTransfer.files;$("#audio-file").dispatchEvent(new Event("change"));}}));
 $("#back-library").addEventListener("click",()=>{showView("library");refreshProjects();});$("#toggle-manual").addEventListener("click",()=>$("#segment-form").classList.toggle("hidden"));$("#segment-form").addEventListener("submit",saveSegments);$("#chapter-form").addEventListener("submit",saveChapter);$("#transcribe-button").addEventListener("click",startTranscription);$("#verify-project").addEventListener("click",verifyProject);
 $("#knowledge-form").addEventListener("submit",saveKnowledge);
 $("#suggest-knowledge").addEventListener("click",suggestKnowledge);$("#generate-draft").addEventListener("click",generateDraft);
-$("#audio-toggle").addEventListener("click",()=>audio.paused?audio.play():audio.pause());audio.addEventListener("play",()=>$("#audio-toggle").textContent="Ⅱ");audio.addEventListener("pause",()=>$("#audio-toggle").textContent="▶");
+$("#audio-toggle").addEventListener("click",()=>audio.paused?audio.play().catch(error=>toast("Audio is preparing. Please wait a moment, then play again.",true)):audio.pause());audio.addEventListener("play",()=>$("#audio-toggle").textContent="Ⅱ");audio.addEventListener("pause",()=>$("#audio-toggle").textContent="▶");
 $("#retry-project").addEventListener("click",async()=>{try{if(state.active.status==="uploaded"){await api(`/api/projects/${state.active.id}/prepare`,{method:"POST"});}else{await api(`/api/projects/${state.active.id}/retry`,{method:"POST"});}watchProject(state.active.id);state.active=await api(`/api/projects/${state.active.id}`);renderEditor();toast("ପ୍ରକ୍ରିୟା ପୁଣି ଆରମ୍ଭ ହୋଇଛି।");}catch(error){toast(error.message,true);}});
 $("#delete-project").addEventListener("click",async()=>{if(!state.active||!confirm(`“${state.active.title}” ଏବଂ ଏହାର ରେକର୍ଡିଂ, ଟ୍ରାନ୍ସକ୍ରିପ୍ଟ, ଓ ପ୍ରକାଶିତ କାମ ସ୍ଥାୟୀ ଭାବେ ବିଲୋପ ହେବ। ଏହା ପୁଣି ଫେରାଇ ହେବ ନାହିଁ। ଜାରି ରଖିବେ କି?`))return;try{await api(`/api/projects/${state.active.id}`,{method:"DELETE"});state.active=null;showView("library");await refreshProjects();toast("ପୁସ୍ତକ ଏବଂ ଏହାର ସ୍ଥାନୀୟ ଫାଇଲ୍ ବିଲୋପ ହୋଇଛି।");}catch(error){toast(error.message,true);}});
 $("#print-book").addEventListener("click",async()=>{if(!state.active)return;try{const response=await fetch(`/api/projects/${state.active.id}/print`);if(!response.ok){const body=await response.json();throw new Error(body.detail||"ପ୍ରିଣ୍ଟ ପୃଷ୍ଠା ଖୋଲିହେଲା ନାହିଁ।");}const page=await response.text();const blob=URL.createObjectURL(new Blob([page],{type:"text/html"}));const tab=window.open(blob,"_blank");if(!tab)throw new Error("ପ୍ରିଣ୍ଟ ପୃଷ୍ଠା ପାଇଁ pop-up ଅନୁମତି ଦିଅନ୍ତୁ।");tab.opener=null;setTimeout(()=>URL.revokeObjectURL(blob),60000);}catch(error){toast(error.message,true);}});$$('[data-export]').forEach(button=>button.addEventListener("click",()=>download(button.dataset.export)));

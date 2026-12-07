@@ -14,7 +14,7 @@ import pytest
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize('recording_format',['wav','mp4'])
+@pytest.mark.parametrize('recording_format',['wav','mp4','mpeg','mpg'])
 def test_recording_to_downloads(tmp_path,recording_format):
     from playwright.sync_api import sync_playwright, expect
     with socket.socket() as sock:
@@ -39,6 +39,10 @@ def test_recording_to_downloads(tmp_path,recording_format):
         if recording_format=='mp4':
             video=tmp_path/'sample.MP4'
             subprocess.run(['ffmpeg','-y','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=black:s=160x90:r=10','-i',str(recording),'-t','2','-c:v','mpeg4','-c:a','aac','-shortest',str(video)],check=True,capture_output=True,timeout=30)
+            recording=video
+        elif recording_format in {'mpeg','mpg'}:
+            video=tmp_path/('sample.'+recording_format.upper())
+            subprocess.run(['ffmpeg','-y','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=black:s=160x90:r=25','-i',str(recording),'-t','2','-c:v','mpeg2video','-c:a','mp2','-ar','44100','-f','mpeg',str(video)],check=True,capture_output=True,timeout=30)
             recording=video
         with sync_playwright() as playwright:
             kind=os.environ.get("E2E_BROWSER","chromium")
@@ -68,6 +72,15 @@ def test_recording_to_downloads(tmp_path,recording_format):
                 page.locator("#create-button").click()
                 expect(page.locator("#editor-title")).to_have_text("ଜୀବନର ମୂଲ୍ୟ",timeout=30000)
                 expect(page.locator("#project-stage")).to_have_text("ଧ୍ୱନି ପ୍ରସ୍ତୁତ",timeout=30000)
+                if recording_format in {'mpeg','mpg'}:
+                    pid=page.evaluate('state.active.id')
+                    playback=page.request.get(url+'/api/projects/'+pid+'/audio')
+                    assert playback.ok and playback.headers['content-type'].startswith('audio/')
+                    assert playback.body().startswith(b'RIFF')
+                    normalized=tmp_path/'data'/'work'/pid/'normalized.wav'
+                    normalized.unlink()
+                    recovered=page.request.get(url+'/api/projects/'+pid+'/audio')
+                    assert recovered.ok and recovered.body().startswith(b'RIFF')
                 page.locator("#toggle-manual").click()
                 page.locator("#segment-end").fill("2")
                 page.locator("#segment-text").fill("ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ।")

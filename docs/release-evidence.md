@@ -1,6 +1,6 @@
 # Deployment foundation validation — 8 December 2026
 
-Account-free preview update: the full local suite passed 26 tests, including mobile file-picker upload and real FFmpeg audio preparation for WAV and uppercase-extension MP4, followed by EPUB/DOCX downloads. Real private cloud smoke passed separate browser workspaces, PostgreSQL RLS, private audio, persistent worker processing, FFmpeg, cold-cache original/EPUB/DOCX recovery, and access-link transfer/tamper rejection. Its book fixture was deleted; no Auth accounts, email or AI calls were used. The simplified Python-only deployment image built successfully. Earlier Auth/SDK experiments and the 19-test foundation evidence below describe preceding implementations; see [current account-free setup](cloud-setup.md).
+Account-free preview update: the full local suite passed 28 tests, including mobile file-picker upload and real FFmpeg audio preparation for WAV and uppercase-extension MP4/MPEG/MPG, including PCM WAV browser playback of MPEG inputs, followed by EPUB/DOCX downloads. Real private cloud smoke passed separate browser workspaces, PostgreSQL RLS, private audio, persistent worker processing, FFmpeg, cold-cache original/EPUB/DOCX recovery, and access-link transfer/tamper rejection. Its book fixture was deleted; no Auth accounts, email or AI calls were used. The simplified Python-only deployment image built successfully. Earlier Auth/SDK experiments and the 19-test foundation evidence below describe preceding implementations; see [current account-free setup](cloud-setup.md).
 
 ## Executed locally
 
