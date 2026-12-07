@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic-settings
+python-multipart
+python-docx
+httpx

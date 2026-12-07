@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+data/
+*.db
+*.sqlite*
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/
+backups/
+.coverage*
+.env.*
+!.env.example

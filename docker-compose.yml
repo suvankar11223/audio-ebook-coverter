@@ -1,0 +1,16 @@
+services:
+  studio:
+    build: .
+    ports:
+      - "127.0.0.1:10000:10000"
+    environment:
+      APP_ENV: development
+      DATA_DIR: /app/data
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:-}
+    volumes:
+      - studio-data:/app/data
+    restart: unless-stopped
+    stop_grace_period: 30s
+volumes:
+  studio-data:

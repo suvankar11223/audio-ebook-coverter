@@ -1,0 +1,10 @@
+{
+  "upstream": "https://github.com/google/fonts",
+  "commit": "4662aa00aa3cbe69de11428b65ead922c2ab9683",
+  "sha256": {
+    "NotoSerifOriya.ttf": "9fa2a08cb6a677d155a823bc58b4c587613780bd43013fd362369c251001502a",
+    "NotoSansOriya.ttf": "910342275d619081b896b4ed25fd9ad6ff320c25591b810de1fcc4beb153ba82",
+    "OFL-serif.txt": "c90ff15ade263a49148e35af34e9c177c6d56881e81260b29f10123e9e227eca",
+    "OFL-sans.txt": "c90ff15ade263a49148e35af34e9c177c6d56881e81260b29f10123e9e227eca"
+  }
+}

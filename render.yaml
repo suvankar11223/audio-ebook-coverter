@@ -1,0 +1,19 @@
+# Configuration preview: production readiness intentionally fails until blockers are resolved.
+# Do not turn off the readiness check or set APP_ENV=development on a public host.
+services:
+  - type: web
+    name: katharu-pustaka
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: "off"
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATA_DIR
+        value: /app/data
+      - key: OPERATOR_TOKEN
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false

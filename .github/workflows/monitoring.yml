@@ -1,0 +1,20 @@
+name: Configured deployment health
+on:
+  schedule:
+    - cron: '15 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    if: ${{ vars.STUDIO_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STUDIO_BASE_URL: ${{ vars.STUDIO_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python scripts/health_check.py --base-url "$STUDIO_BASE_URL"

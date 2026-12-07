@@ -1,0 +1,1 @@
+"""KathaRuPustaka application package."""
