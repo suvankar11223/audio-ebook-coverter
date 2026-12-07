@@ -29,13 +29,14 @@ def test_interrupted_parts_resume_and_restore_without_local_cache(monkeypatch,tm
     class Bucket:
         def upload(self,key,content,options):
             calls.append(key)
-            if len(calls)==2:raise ConnectionError('interrupted upload')
+            if len(calls) in {2,3,4}:raise ConnectionError('interrupted upload')
             objects[key]=content
         def download(self,key):return objects[key]
     class Storage:
         def from_(self,bucket):return Bucket()
     class Client:storage=Storage()
     monkeypatch.setattr(cloud_storage,'service_client',lambda:Client())
+    monkeypatch.setattr(cloud_storage.time,'sleep',lambda _:None)
     monkeypatch.setattr(settings,'storage_part_bytes',4)
     source=tmp_path/'source';source.write_bytes(b'original recording')
     with pytest.raises(ConnectionError):cloud_storage.persist_file(recording,str(uuid4()),'original',source,'recordings')

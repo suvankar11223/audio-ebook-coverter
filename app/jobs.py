@@ -34,7 +34,7 @@ def claim():
             project=db.get(Project,job.project_id)
             if project:
                 project.status='failed';project.error_message=job.error
-                project.stage='transcription_failed' if job.kind=='transcribe' else 'audio_preprocessing_failed'
+                project.stage={'transcribe':'transcription_failed','finalize_upload':'upload_finalizing_failed','make_book':'book_failed'}.get(job.kind,'audio_preprocessing_failed')
             job.lease_until=None;db.commit();return None
         job.status='running';job.attempts+=1;job.lease_token=str(uuid4());job.lease_until=now+timedelta(minutes=2)
         db.commit();return {'id':job.id,'project_id':job.project_id,'kind':job.kind,'token':job.lease_token}
@@ -52,15 +52,17 @@ def run_worker(stop):
             # Repair the small crash window between accepting a request and enqueueing it.
             with SessionLocal() as db:
                 active=select(ProcessingJob.project_id).where(ProcessingJob.status.in_(['queued','running']))
-                stranded=db.scalars(select(Project).where(Project.status=='processing',Project.stage.in_(['queued','retry_queued','transcription_queued']),Project.id.not_in(active))).all()
-                recover=[(row.id,'transcribe' if row.stage=='transcription_queued' else 'prepare') for row in stranded]
+                stranded=db.scalars(select(Project).where(Project.status=='processing',Project.stage.in_(['queued','retry_queued','transcription_queued','finalizing_upload','book_queued']),Project.id.not_in(active))).all()
+                recover=[(row.id,{'transcription_queued':'transcribe','finalizing_upload':'finalize_upload','book_queued':'make_book'}.get(row.stage,'prepare')) for row in stranded]
             for project_id,kind in recover:enqueue(project_id,kind)
             job=claim()
             if not job:stop.wait(3);continue
-            from app.main import _run_preprocessing,_run_transcription
+            from app.main import _run_preprocessing,_run_transcription,_run_finalize_upload
+            from app.book_pipeline import run_book_pipeline
             heartbeat_stop=threading.Event();thread=threading.Thread(target=heartbeat,args=(job,heartbeat_stop),daemon=True);thread.start()
             try:
-                (_run_preprocessing if job['kind']=='prepare' else _run_transcription)(job['project_id'])
+                handlers={'prepare':_run_preprocessing,'transcribe':_run_transcription,'finalize_upload':_run_finalize_upload,'make_book':run_book_pipeline}
+                handlers[job['kind']](job['project_id'])
                 with SessionLocal() as db:
                     project=db.get(Project,job['project_id'])
                     row=db.get(ProcessingJob,job['id'])

@@ -53,6 +53,16 @@ def test_provider_auth_error_does_not_retry(monkeypatch,tmp_path):
     assert len(calls)==1
 
 
+def test_long_recording_stops_new_provider_calls_after_first_failure(monkeypatch):
+    monkeypatch.setattr(settings,'sarvam_api_key','test-only-key')
+    calls=[]
+    def failed(chunk):
+        calls.append(chunk['chunk_id']);raise asr.TranscriptionError('provider unavailable')
+    monkeypatch.setattr(asr,'_transcribe_chunk',failed)
+    with pytest.raises(asr.TranscriptionError):asr.transcribe_chunks([{'chunk_id':index} for index in range(100)])
+    assert len(calls)<=3
+
+
 def test_ai_rejects_nonexistent_source_ids(monkeypatch):
     monkeypatch.setattr(editorial,"_chat_json",lambda *a,**k:{"items":[{"kind":"teaching","content":"unsupported", "source_segment_ids":["fake"]}]})
     assert editorial.suggest_knowledge([{"id":"real","start_seconds":0,"end_seconds":1,"text":"ଶିକ୍ଷା।"}])==[]

@@ -4,7 +4,7 @@ A local-first Odia audio publishing studio. It prepares long recordings, can tra
 
 Deployment work is tracked in [deployment.md](docs/deployment.md), automated checks in [testing.md](docs/testing.md), and offline backup/restore in [recovery-runbook.md](docs/recovery-runbook.md). Run `docker compose up --build -d` for the local Linux container. Runtime package versions are pinned in `requirements.lock`; direct dependency names are in `requirements.in`. The container base and operating-system security packages are updated at build time and are not a byte-for-byte image lock.
 
-**Public deployment is intentionally blocked:** the private Supabase preview now implements account-free private workspaces, ownership/RLS, private storage, persistent jobs, and migrations. `APP_ENV=production` still returns HTTP 503 pending hosted staging, long-recording recovery/load acceptance, browser upload resume, and native Odia acceptance. See [cloud setup and verified limits](docs/cloud-setup.md).
+**Public deployment is intentionally blocked:** the private Supabase preview now implements account-free private workspaces, ownership/RLS, private storage, persistent jobs, and migrations. `APP_ENV=production` still returns HTTP 503 pending hosted staging, long-recording recovery/load acceptance, and native Odia acceptance. See [cloud setup and verified limits](docs/cloud-setup.md).
 
 This repository is a working pilot foundation. It does not claim that AI editorial generation, literary quality, or knowledge-completeness has been validated. Chapters and literary paragraphs are written or reviewed by the editor; the application stores their source links and checks those links before export.
 
@@ -57,3 +57,5 @@ The Sarvam integration is an adapter choice to evaluate, not an endorsement that
 ## Data and rights
 
 Local mode has no sign-in and stores files in the operating-system account. Cloud mode also requires no sign-in, but separates private workspaces with HttpOnly browser cookies and RLS. Save the private access link to recover a workspace after clearing browser data or changing devices. Treat the local data directory as private to the operating-system account. Back it up securely or delete it intentionally. Before uploading, confirm permission to process and publish the recording, especially private conversations and copyrighted lectures. Cloud transcription sends audio to the configured provider under its current terms.
+
+Large recordings now use checksummed, resumable browser uploads and persistent finalization jobs. After audio preparation, the complete-book action performs checkpointed Sarvam transcription and source-linked chapter drafting, then saves EPUB/DOCX downloads. Set the provider key only in local/host secret settings. Generated books are reviewable drafts; see [large-recording workflow and limits](docs/cloud-setup.md).

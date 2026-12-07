@@ -4,7 +4,7 @@
 
 The application serves static assets and APIs from one FastAPI process. The interface uses plain local JavaScript with no frontend build or login SDK. Cloud mode opens a private browser workspace automatically, with RLS ownership, private storage, persistent job leases, and versioned migrations. See [current cloud setup and validation](cloud-setup.md).
 
-The container supports development and isolated CI. `APP_ENV=production` still fails readiness pending hosted staging, browser upload resume, realistic long-recording recovery/load checks, and native Odia acceptance. These release requirements are recorded in `app/operations.py`; adding credentials does not establish publication quality.
+The container supports development and isolated CI. `APP_ENV=production` still fails readiness pending hosted staging, realistic long-recording recovery/load checks, and native Odia acceptance. These release requirements are recorded in `app/operations.py`; adding credentials does not establish publication quality.
 
 ## Fresh clone
 
@@ -46,7 +46,7 @@ The production workflow is manual, serialized, and fails the explicit release ga
 
 If a separate Cloudflare frontend is later introduced, implement explicit API-base configuration and authentication first. Every current frontend request uses same-origin `/api`; copying the files to Pages alone would break it. Keeping this app on one origin is the presently implemented topology.
 
-A dedicated free Supabase project now exists in sangha Org, with the initial migration applied and private workspace/RLS/storage recovery smoke checks passing. Unrelated projects were not modified. Object manifests split backend uploads into parts of at most 40 MiB. Browser-to-server upload resumption and realistic long-audio acceptance remain unfinished. [Storage upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits).
+A dedicated free Supabase project now exists in sangha Org, with the initial migration applied and private workspace/RLS/storage recovery smoke checks passing. Unrelated projects were not modified. Object manifests split backend uploads into parts of at most 40 MiB. Checksummed browser upload resumption is implemented and live-tested. Broader long-audio acceptance remains unfinished. [Storage upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits).
 
 ## Release order
 

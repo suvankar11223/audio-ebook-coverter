@@ -56,7 +56,14 @@ def test_recording_to_downloads(tmp_path,recording_format):
             page.on("request",lambda request:external_requests.append(request.url) if request.url.startswith(("https://","http://")) and not request.url.startswith(url) else None)
             artifacts=Path("test-results")/f"{kind}-{'mobile' if os.environ.get('E2E_MOBILE')=='1' else 'desktop'}-{recording_format}";artifacts.mkdir(parents=True,exist_ok=True)
             try:
+                if recording_format=='wav':
+                    page.route('**/api/workspace',lambda route:route.abort('connectionrefused'))
                 page.goto(url)
+                if recording_format=='wav':
+                    expect(page.locator('.workspace-failure')).to_be_visible()
+                    page.unroute('**/api/workspace')
+                    page.get_by_role('button',name='Reconnect',exact=True).click()
+                    expect(page.locator('.workspace-failure')).to_have_count(0)
                 expect(page.locator('#account-form')).to_have_count(0)
                 expect(page.locator('input[type=password]')).to_have_count(0)
                 page.locator("#new-book").click()

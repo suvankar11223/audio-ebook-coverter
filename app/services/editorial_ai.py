@@ -15,24 +15,26 @@ def _chat_json(system: str, user: str, max_tokens: int = 3500) -> dict:
     if not settings.sarvam_api_key:
         raise EditorialAIError("AI ସମ୍ପାଦନା ପାଇଁ .env ରେ SARVAM_API_KEY ଯୋଡ଼ନ୍ତୁ।")
     try:
+        payload={
+            'model':settings.sarvam_llm_model,
+            'messages':[{'role':'system','content':system},{'role':'user','content':user}],
+            'response_format':{'type':'json_object'},'temperature':0.1,'max_tokens':max_tokens,
+        }
+        if settings.sarvam_llm_model=='sarvam-105b':payload['reasoning_effort']=None
         response = httpx.post(
             f"{settings.sarvam_api_base.rstrip('/')}/v2/chat/completions",
             headers={"api-subscription-key": settings.sarvam_api_key, "Content-Type": "application/json"},
-            json={
-                "model": settings.sarvam_llm_model,
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "response_format": {"type": "json_object"},
-                "temperature": 0.1,
-                "max_tokens": max_tokens,
-            },
+            json=payload,
             timeout=240.0,
         )
         response.raise_for_status()
         envelope = response.json()
+        if envelope['choices'][0].get('finish_reason')=='length':raise ValueError('The model response reached its output limit; saved source text is kept for retry.')
         content = envelope["choices"][0]["message"]["content"]
         parsed = json.loads(content)
         if not isinstance(parsed, dict):
             raise ValueError("Expected a JSON object")
+        parsed['_provider_meta']={'model':envelope.get('model',settings.sarvam_llm_model),'request_id':envelope.get('id'),'usage':envelope.get('usage',{})}
         return parsed
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         detail = getattr(getattr(exc, "response", None), "text", "")

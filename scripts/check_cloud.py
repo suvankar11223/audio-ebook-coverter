@@ -3,6 +3,7 @@
 Start Studio first. No Auth accounts, email, paid AI, or customer fixtures.
 """
 import io
+import hashlib
 import os
 from pathlib import Path
 import sys
@@ -36,25 +37,38 @@ def main():
         check(other.get('/api/workspace'))
         recording=io.BytesIO()
         with wave.open(recording,'wb') as audio:
-            audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(16000);audio.writeframes(b'\0\0'*32000)
-        project=check(owner.post('/api/projects/upload',data={'title':'Cloud smoke fixture','rights_confirmed':'true','local_only':'true'},files={'file':('sample.wav',recording.getvalue(),'audio/wav')}),201)
-        pid=project['id'];base='/api/projects/'+pid
+            audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(16000);audio.writeframes(b'\0\0'*(16000*220))
+        content=recording.getvalue()
+        payload={'filename':'cloud-smoke.wav','byte_count':len(content),'fingerprint':hashlib.sha256(content).hexdigest(),'title':'Cloud smoke fixture','rights_confirmed':True,'local_only':True}
+        session=check(owner.post('/api/uploads',json=payload),201)
+        uid,pid=session['upload_id'],session['project_id'];base='/api/projects/'+pid
+        for index,start in enumerate(range(0,len(content),session['part_bytes'])):
+            part=content[start:start+session['part_bytes']]
+            response=check(owner.put(f'/api/uploads/{uid}/parts/{index}',content=part,headers={'X-Part-SHA256':hashlib.sha256(part).hexdigest()}))
+            assert response['next_part']==index+1
+            if index==0:
+                resumed=check(owner.post('/api/uploads',json=payload),201)
+                assert resumed['upload_id']==uid and resumed['next_part']==1
+                duplicate=check(owner.put(f'/api/uploads/{uid}/parts/0',content=part,headers={'X-Part-SHA256':hashlib.sha256(part).hexdigest()}))
+                assert duplicate['next_part']==1
+        # Final assembly must recover from private objects when the part cache is absent.
+        for cached in (settings.working_dir/pid/'incoming'/uid).glob('*.part'):cached.unlink()
+        check(owner.post('/api/uploads/'+uid+'/complete'),202)
         assert other.get(base).status_code==404 and other.delete(base).status_code==404
         with SessionLocal() as db:
             db.info['actor_id']=verify(other.cookies.get(COOKIE))
             assert db.get(Project,pid) is None  # Real PostgreSQL RLS, separate from API checks.
-        with SessionLocal() as db:
-            row=db.get(Project,pid);source=Path(row.original_path).resolve()
-            assert settings.upload_dir.resolve() in source.parents
-            source.unlink()
-        assert check(owner.get(base+'/audio')).content==recording.getvalue()
-        assert other.get(base+'/audio').status_code==404
-        check(owner.post(base+'/prepare'),202)
-        for attempt in range(120):
+        for attempt in range(240):
             project=check(owner.get(base))
             if project['status']!='processing':break
             time.sleep(.5)
         assert project['stage']=='audio_ready','Persistent worker did not finish the fixture'
+        with SessionLocal() as db:
+            row=db.get(Project,pid);source=Path(row.original_path).resolve()
+            assert settings.upload_dir.resolve() in source.parents
+            source.unlink()
+        assert check(owner.get(base+'/audio')).content==content
+        assert other.get(base+'/audio').status_code==404
         project=check(owner.post(base+'/segments',json={'segments':[{'start_seconds':0,'end_seconds':2,'text':'ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ।'}]}),201)
         source_id=project['segments'][0]['id']
         chapter=check(owner.post(base+'/chapters',json={'title':'ଧୈର୍ଯ୍ୟ'}),201)
@@ -77,7 +91,7 @@ def main():
         check(other.post('/api/workspace/restore',json={'token':saved}))
         assert check(other.get(base))['id']==pid
         check(owner.delete(base),204);pid=None
-        print('PASS: no accounts/login; separate browser workspaces, PostgreSQL RLS, private audio, persistent worker, FFmpeg, cold-cache EPUB/DOCX, recovery-link transfer/tamper rejection, fixture deletion; no AI calls.')
+        print('PASS: real multipart resume/idempotency, cold-cache upload assembly, no-login workspace isolation/RLS, private audio, worker, FFmpeg, cold-cache EPUB/DOCX, recovery-link transfer/tamper rejection, fixture deletion; no AI calls.')
     finally:
         if pid:
             result=owner.delete('/api/projects/'+pid)

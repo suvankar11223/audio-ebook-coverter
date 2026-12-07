@@ -16,10 +16,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select, delete, inspect, text
 from sqlalchemy.orm import Session, selectinload
 
-from app.config import settings
+from app.config import settings,refresh_provider_settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Chapter, ContentBlock, KnowledgeUnit, Project, TranscriptSegment, EditorialVersion, ProjectPreferences
 from app.schemas import BlockInput, ChapterInput, DraftSelection, KnowledgeInput, SegmentBatch, SegmentEdit, SourceSelection, ProjectSettings
@@ -31,6 +32,9 @@ from app.operations import router as operations_router
 from app.services.cloud_storage import persist_file, ensure_original, delete_project_objects, restore_file
 from app.models import StorageAsset, ProcessingJob
 from app.private_workspace import Actor,current_actor,issue,verify,save_cookie
+from app.media_formats import SUPPORTED_RECORDINGS
+from app.uploads import router as uploads_router
+from app.book_pipeline import router as book_router,run_book_pipeline
 
 
 @asynccontextmanager
@@ -63,6 +67,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="କଥାରୁ ପୁସ୍ତକ API", version="0.2.0", lifespan=lifespan, docs_url=None if settings.app_env == "production" else "/docs", redoc_url=None if settings.app_env == "production" else "/redoc", openapi_url=None if settings.app_env == "production" else "/openapi.json")
 app.include_router(operations_router)
+app.include_router(uploads_router)
+app.include_router(book_router)
 origins = [origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()]
 if origins:
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
@@ -80,7 +86,7 @@ async def production_gate(request: Request, call_next):
         response.headers['Cache-Control']='private, no-store'
     return response
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static"), name="assets")
-ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".mp4", ".mpeg", ".mpg", ".ogg", ".opus", ".webm"}
+ALLOWED_SUFFIXES = SUPPORTED_RECORDINGS
 
 
 def require_cloud_permission(db: Session, project_id: str):
@@ -126,6 +132,10 @@ def _load_project(db: Session, project_id: str) -> Project:
     return project
 
 
+def require_editable(project):
+    if project.status in {'processing','uploading'}:raise HTTPException(409,'This recording is being processed. Saved work is kept; edit it when the current step finishes.')
+
+
 @app.get("/")
 def home():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
@@ -133,7 +143,8 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "accounts_required":False, "transcription_configured": bool(settings.sarvam_api_key), "editorial_ai_configured": bool(settings.sarvam_api_key), "editorial_model": settings.sarvam_llm_model, "ffmpeg_available": shutil.which("ffmpeg") is not None, "ffprobe_available": shutil.which("ffprobe") is not None}
+    refresh_provider_settings()
+    return {"status": "ok", "accounts_required":False, "max_upload_mb":settings.max_upload_mb, "transcription_configured": bool(settings.sarvam_api_key), "editorial_ai_configured": bool(settings.sarvam_api_key), "editorial_model": settings.sarvam_llm_model, "ffmpeg_available": shutil.which("ffmpeg") is not None, "ffprobe_available": shutil.which("ffprobe") is not None}
 
 
 @app.get('/api/workspace')
@@ -160,7 +171,23 @@ def schedule_job(project_id,kind,background):
     if settings.data_backend=="supabase":
         from app.jobs import enqueue
         return enqueue(project_id,kind)
-    background.add_task(_run_preprocessing if kind=="prepare" else _run_transcription,project_id)
+    handlers={'prepare':_run_preprocessing,'transcribe':_run_transcription,'finalize_upload':_run_finalize_upload,'make_book':run_book_pipeline}
+    background.add_task(handlers[kind],project_id)
+
+
+def _run_finalize_upload(project_id):
+    try:
+        from app.uploads import finalize_recording
+        finalize_recording(project_id)
+        _run_preprocessing(project_id)
+    except Exception as error:
+        with SessionLocal() as internal:
+            project=internal.get(Project,project_id)
+            if project:
+                project.status='failed';project.stage='upload_finalizing_failed'
+                project.error_message=str(error)[:1000]
+                project.stage_message='Your saved upload could not finish its integrity check. Retry to continue from the saved parts.'
+                internal.commit()
 
 
 @app.get("/api/projects")
@@ -209,14 +236,14 @@ async def upload_project(
     db.add(ProjectPreferences(project_id=project_id, rights_confirmed=True, local_only=local_only, speaker=speaker, occasion=occasion, glossary=glossary))
     db.commit()
     if settings.data_backend=="supabase":
-        try:persist_file(project.id,project.user_id,"original",destination,"recordings")
+        try:await run_in_threadpool(persist_file,project.id,project.user_id,"original",destination,"recordings")
         except Exception:
             project.status="failed";project.stage="upload_storage_failed";project.stage_message="The recording could not finish saving. Please retry the upload.";db.commit()
-            raise HTTPException(503,"Recording storage is temporarily unavailable. Your project is saved; retry the upload.") from None
+            raise HTTPException(503,"Your recording is saved on this computer, but cloud saving was interrupted. Open the saved book and choose Retry; you do not need to upload it again.") from None
     return project_view(_load_project(db, project_id))
 
 
-def _run_preprocessing(project_id: str):
+def _run_preprocessing(project_id: str,chained:bool=False):
     with SessionLocal() as db:
         project = db.get(Project, project_id)
         if not project:
@@ -245,7 +272,7 @@ def _run_preprocessing(project_id: str):
             project.audio_sample_rate = metadata["audio_sample_rate"]
             project.channels = metadata["channels"]
             project.chunks = chunks
-            project.status, project.stage = "ready_for_transcription", "audio_ready"
+            project.status, project.stage = "processing" if chained else "ready_for_transcription", "audio_ready"
             project.stage_message = f"ଧ୍ୱନି ପ୍ରସ୍ତୁତ। {len(chunks)}ଟି ଅଂଶ କାଳକ୍ରମ ଅନୁସାରେ ସଜାଗଲା।"
             db.commit()
         except Exception as exc:
@@ -260,6 +287,7 @@ def _run_preprocessing(project_id: str):
 @app.post("/api/projects/{project_id}/prepare", status_code=202)
 def prepare_project(project_id: str, background: BackgroundTasks, db: Session = Depends(get_db)):
     project = _load_project(db, project_id)
+    if project.status=='uploading':raise HTTPException(409,'Select the same original recording to finish its saved upload first.')
     if project.status == "processing":
         raise HTTPException(409, "ଏହି ରେକର୍ଡିଂ ପୂର୍ବରୁ ପ୍ରକ୍ରିୟା ହେଉଛି।")
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
@@ -296,15 +324,15 @@ def get_preferences(project_id: str, db: Session = Depends(get_db)):
 @app.get("/api/projects/{project_id}/versions")
 def versions(project_id: str, db: Session = Depends(get_db)):
     _load_project(db, project_id)
-    rows = db.scalars(select(EditorialVersion).where(EditorialVersion.project_id == project_id).order_by(EditorialVersion.created_at.desc())).all()
+    rows = db.scalars(select(EditorialVersion).where(EditorialVersion.project_id == project_id,EditorialVersion.kind.in_(['segment','block'])).order_by(EditorialVersion.created_at.desc())).all()
     return [{"id": row.id, "target_id": row.target_id, "kind": row.kind, "snapshot": row.snapshot, "created_at": row.created_at.isoformat()} for row in rows]
 
 
 @app.post("/api/projects/{project_id}/versions/{version_id}/restore")
 def restore_version(project_id: str, version_id: str, db: Session = Depends(get_db)):
-    _load_project(db, project_id)
+    require_editable(_load_project(db, project_id))
     version = db.get(EditorialVersion, version_id)
-    if not version or version.project_id != project_id:
+    if not version or version.project_id != project_id or version.kind not in {'segment','block'}:
         raise HTTPException(404, "Version not found")
     target = db.get(ContentBlock if version.kind == "block" else TranscriptSegment, version.target_id)
     if not target:
@@ -325,6 +353,7 @@ def keep_original(block_id: str, db: Session = Depends(get_db)):
         raise HTTPException(404, "Paragraph not found")
     chapter = db.get(Chapter, block.chapter_id)
     project = _load_project(db, chapter.project_id)
+    require_editable(project)
     sources = sorted([segment for segment in project.segments if segment.id in block.source_segment_ids], key=lambda item: item.sequence)
     if not sources:
         raise HTTPException(409, "No cited transcript is available")
@@ -335,7 +364,8 @@ def keep_original(block_id: str, db: Session = Depends(get_db)):
     return {"text": block.text}
 
 
-def _run_transcription(project_id: str):
+def _run_transcription(project_id: str,chained:bool=False):
+    refresh_provider_settings()
     with SessionLocal() as db:
         project = db.get(Project, project_id)
         if not project:
@@ -370,7 +400,7 @@ def _run_transcription(project_id: str):
             all_words = [word for chunk in project.chunks for word in chunk.get("recognized_words", [])]
             for sequence, segment in enumerate(sentence_segments(all_words), 1):
                 db.add(TranscriptSegment(project_id=project_id, sequence=sequence, start_seconds=segment["start_seconds"], end_seconds=segment["end_seconds"], text=segment["text"]))
-            project.status, project.stage = "transcript_review", "transcript_ready"
+            project.status, project.stage = "processing" if chained else "transcript_review", "transcript_ready"
             project.stage_message = "ଟ୍ରାନ୍ସକ୍ରିପ୍ଟ ପ୍ରସ୍ତୁତ। ସଂପାଦନା କରି ଉତ୍ସ ସହ ଯୋଡ଼ନ୍ତୁ।"
             db.commit()
         except Exception as exc:
@@ -385,6 +415,7 @@ def _run_transcription(project_id: str):
 
 @app.post("/api/projects/{project_id}/transcribe", status_code=202)
 def start_transcription(project_id: str, background: BackgroundTasks, db: Session = Depends(get_db)):
+    refresh_provider_settings()
     project = _load_project(db, project_id)
     require_cloud_permission(db, project_id)
     if not settings.sarvam_api_key:
@@ -413,6 +444,7 @@ def update_project(project_id: str, payload: ProjectSettings, db: Session = Depe
 @app.post("/api/projects/{project_id}/segments", status_code=201)
 def add_segments(project_id: str, payload: SegmentBatch, db: Session = Depends(get_db)):
     project = _load_project(db, project_id)
+    require_editable(project)
     additions = sorted(payload.segments, key=lambda row: row.start_seconds)
     for row in additions:
         if row.end_seconds <= row.start_seconds:
@@ -434,7 +466,7 @@ def edit_segment(segment_id: str, payload: SegmentEdit, db: Session = Depends(ge
     segment = db.get(TranscriptSegment, segment_id)
     if not segment:
         raise HTTPException(404, "Transcript segment not found")
-    _load_project(db, segment.project_id)
+    require_editable(_load_project(db, segment.project_id))
     snapshot_edit(db, segment.project_id, segment, "segment")
     segment.text, segment.review_status = payload.text.strip(), "human_reviewed"
     db.commit()
@@ -444,6 +476,7 @@ def edit_segment(segment_id: str, payload: SegmentEdit, db: Session = Depends(ge
 @app.post("/api/projects/{project_id}/chapters", status_code=201)
 def add_chapter(project_id: str, payload: ChapterInput, db: Session = Depends(get_db)):
     project = _load_project(db, project_id)
+    require_editable(project)
     chapter = Chapter(project_id=project_id, position=len(project.chapters) + 1, title=payload.title.strip())
     db.add(chapter)
     db.commit()
@@ -453,6 +486,7 @@ def add_chapter(project_id: str, payload: ChapterInput, db: Session = Depends(ge
 @app.post("/api/projects/{project_id}/knowledge", status_code=201)
 def add_knowledge_unit(project_id: str, payload: KnowledgeInput, db: Session = Depends(get_db)):
     project = _load_project(db, project_id)
+    require_editable(project)
     segment_ids = {segment.id for segment in project.segments}
     if set(payload.source_segment_ids) - segment_ids:
         raise HTTPException(422, "ଉତ୍ସ ସମୟଖଣ୍ଡ ଏହି ପୁସ୍ତକରେ ନାହିଁ।")
@@ -482,6 +516,7 @@ def add_block(chapter_id: str, payload: BlockInput, db: Session = Depends(get_db
     if not chapter:
         raise HTTPException(404, "Chapter not found")
     project = _load_project(db, chapter.project_id)
+    require_editable(project)
     segment_ids = {segment.id for segment in project.segments}
     missing = set(payload.source_segment_ids) - segment_ids
     if missing:
@@ -499,6 +534,7 @@ def update_block(block_id: str, payload: BlockInput, db: Session = Depends(get_d
         raise HTTPException(404, "Paragraph not found")
     chapter = db.get(Chapter, block.chapter_id)
     project = _load_project(db, chapter.project_id)
+    require_editable(project)
     if not set(payload.source_segment_ids).issubset({item.id for item in project.segments}):
         raise HTTPException(422, "Source references must belong to this book.")
     snapshot_edit(db, project.id, block, "block")
@@ -546,6 +582,7 @@ def verify_project(project_id: str, db: Session = Depends(get_db)):
 @app.get("/api/projects/{project_id}/export/{format_name}")
 def export_project(project_id: str, format_name: str, db: Session = Depends(get_db)):
     project = _load_project(db, project_id)
+    if project.status=='processing' and project.stage!='saving_book':raise HTTPException(409,'Your book is still being prepared. Download it after the current step finishes.')
     if not _verification_report(project)["publish_ready"]:
         raise HTTPException(409, "ରପ୍ତାନି ପୂର୍ବରୁ ମୂଳ ଶିକ୍ଷା ସୂଚୀ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ସମ୍ପାଦିତ ଅଧ୍ୟାୟରେ ଉତ୍ସ ଅଂଶ ଉଦ୍ଧୃତ କରନ୍ତୁ।")
     safe_title = re.sub(r"[^\w-]+", "_", project.title, flags=re.UNICODE)[:80]
@@ -608,13 +645,22 @@ def printable_book(project_id: str, db: Session = Depends(get_db)):
 
 @app.post("/api/projects/{project_id}/retry", status_code=202)
 def retry_project(project_id: str, background: BackgroundTasks, db: Session = Depends(get_db)):
+    refresh_provider_settings()
     project = _load_project(db, project_id)
     if project.status == "processing":
         raise HTTPException(409, "ଏହି ରେକର୍ଡିଂ ପୂର୍ବରୁ ପ୍ରକ୍ରିୟା ହେଉଛି।")
     project.error_message = None
     if project.stage == "transcription_failed" and not settings.sarvam_api_key:
         raise HTTPException(503, "ଟ୍ରାନ୍ସକ୍ରିପ୍ସନ୍ ଚାଲୁ ରଖିବା ପାଇଁ .env ଫାଇଲ୍‌ରେ SARVAM_API_KEY ଯୋଡ଼ନ୍ତୁ।")
-    if project.stage == "transcription_failed" and settings.sarvam_api_key:
+    book_run=db.scalar(select(EditorialVersion.id).where(EditorialVersion.project_id==project_id,EditorialVersion.kind=='book_run'))
+    if project.stage=='book_failed' or (book_run and project.stage in {'transcription_failed','audio_preprocessing_failed'}):
+        require_cloud_permission(db,project_id)
+        if not settings.sarvam_api_key:raise HTTPException(503,'Set SARVAM_API_KEY to resume this book. Your saved progress is kept.')
+        project.status,project.stage='processing','book_queued';kind='make_book'
+    elif project.stage=='upload_finalizing_failed':
+        project.status,project.stage='processing','finalizing_upload'
+        kind='finalize_upload'
+    elif project.stage == "transcription_failed" and settings.sarvam_api_key:
         require_cloud_permission(db, project_id)
         project.status, project.stage = "processing", "transcription_queued"
         kind="transcribe"
@@ -640,7 +686,9 @@ def delete_project(project_id: str, db: Session = Depends(get_db)):
         delete_project_objects(project_id)
         with SessionLocal() as internal:
             internal.execute(delete(ProcessingJob).where(ProcessingJob.project_id==project_id));internal.commit()
-    else:db.execute(delete(ProcessingJob).where(ProcessingJob.project_id==project_id))
+    else:
+        db.execute(delete(ProcessingJob).where(ProcessingJob.project_id==project_id))
+        db.execute(delete(StorageAsset).where(StorageAsset.project_id==project_id))
     db.execute(delete(EditorialVersion).where(EditorialVersion.project_id == project_id))
     db.execute(delete(ProjectPreferences).where(ProjectPreferences.project_id == project_id))
     db.delete(project)

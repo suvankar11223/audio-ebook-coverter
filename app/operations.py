@@ -13,7 +13,7 @@ from app.database import engine
 router = APIRouter()
 
 # These are implementation gaps, not configurable claims of readiness.
-PRODUCTION_BLOCKERS = ["hosted_staging_acceptance", "public_abuse_controls", "native_odia_acceptance_evidence", "browser_upload_resume", "long_recording_failure_and_load_acceptance"]
+PRODUCTION_BLOCKERS = ["hosted_staging_acceptance", "public_abuse_controls", "native_odia_acceptance_evidence", "long_recording_failure_and_load_acceptance"]
 
 
 def dependency_checks() -> dict[str, bool]:
