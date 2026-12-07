@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+from uuid import uuid4
 from pathlib import Path
 
 from app.config import settings
@@ -8,6 +9,22 @@ from app.config import settings
 
 class AudioProcessingError(RuntimeError):
     pass
+
+
+def browser_playback(original:Path,output_dir:Path)->Path:
+    """Keep MPEG originals; use seekable PCM WAV for browser playback compatibility."""
+    if original.suffix.lower() not in {'.mpeg','.mpg'}:return original
+    normalized=output_dir/'normalized.wav'
+    if normalized.is_file():return normalized
+    playback=output_dir/'playback.wav'
+    if playback.is_file():return playback
+    output_dir.mkdir(parents=True,exist_ok=True)
+    temporary=output_dir/('.playback-'+uuid4().hex+'.wav')
+    try:
+        _run(['ffmpeg','-y','-hide_banner','-i',str(original),'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',str(temporary)])
+        temporary.replace(playback)
+    finally:temporary.unlink(missing_ok=True)
+    return playback
 
 
 def _run(command: list[str]) -> subprocess.CompletedProcess[str]:

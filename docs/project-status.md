@@ -1,5 +1,7 @@
 # Project audit — 8 December 2026
 
+Update: the private cloud preview now has account-free browser workspaces, ownership/RLS, private object manifests, durable job leases, and applied migrations. Real two-workspace isolation and cold-cache ebook recovery checks passed. The website now has 18 px UI text and 22 px default reading text with a reading-size control. See [current cloud status](cloud-setup.md); the earlier audit below records the local baseline and outstanding product-quality work, and its earlier missing-cloud statements are superseded by that update.
+
 ## Local access: repaired and verified
 
 The previous chat-owned Uvicorn process held port 8000 while its HTTP health endpoint timed out. Restricted process inspection initially obscured that listener. Host inspection confirmed a listener on 127.0.0.1:8000, process 21312, but no health response within five seconds. Stopping that specific tool-owned process and launching a detached Windows process restored access. The precise internal reason that the previous process stopped serving HTTP was not established; it is not evidence of a missing font, malformed Odia text, or an application page error.

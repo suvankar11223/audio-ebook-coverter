@@ -2,9 +2,9 @@
 
 ## Current supported topology
 
-The application serves static assets and APIs from one FastAPI process. There is no Vite build, React Router, user registration, or Supabase integration. Docker packages the real app structure. Creating empty frontend/backend folders or supplying Cloudflare variables would not implement those services.
+The application serves static assets and APIs from one FastAPI process. The interface uses plain local JavaScript with no frontend build or login SDK. Cloud mode opens a private browser workspace automatically, with RLS ownership, private storage, persistent job leases, and versioned migrations. See [current cloud setup and validation](cloud-setup.md).
 
-The local container supports development and isolated CI. It is not yet a public multi-user service. `APP_ENV=production` fails readiness and returns 503 for application and private-data routes until real ownership/authentication, durable cloud storage, a persistent job queue, migrations, and Odia acceptance evidence are implemented. Those missing components are recorded in `app/operations.py`, not controlled by flags claiming success.
+The container supports development and isolated CI. `APP_ENV=production` still fails readiness pending hosted staging, realistic long-recording recovery/load checks, and native Odia acceptance. These release requirements are recorded in `app/operations.py`; adding credentials does not establish publication quality.
 
 ## Fresh clone
 
@@ -38,7 +38,7 @@ Readiness checks do not call paid AI providers. No API key is interpreted as pro
 
 CI runs lint/syntax checks, isolated backend/recovery tests, five browser/viewport configurations, and a Linux image build plus HTTP/commit verification. Security runs dependency advisories weekly and on code changes. Test traces and screenshots are short-lived artifacts containing only synthetic test data. These files are workflows to execute, not evidence that remote Actions has already passed.
 
-The production workflow is manual, serialized, and fails the explicit release gate. It deliberately has no deployment hook or hosting credential consumption yet. Configure branch protection to require CI and dependency security after the repository and workflows are available. That setting has not been applied automatically. A public deployment must not use development mode to evade the gate.
+The production workflow is manual, serialized, and fails the explicit release gate. It has no deployment hook or hosting credential consumption yet. GitHub main-branch protection has been applied, requiring a pull request, backend, container, five browser configurations, and dependency security checks, including for administrators. A public production deployment must not use development mode to evade the gate.
 
 ## Render and Cloudflare
 
@@ -46,7 +46,7 @@ The production workflow is manual, serialized, and fails the explicit release ga
 
 If a separate Cloudflare frontend is later introduced, implement explicit API-base configuration and authentication first. Every current frontend request uses same-origin `/api`; copying the files to Pages alone would break it. Keeping this app on one origin is the presently implemented topology.
 
-Supabase cloud projects visible through the connected account were inactive and unrelated to this app. None were modified. A dedicated project, reviewed migrations, Auth, RLS, private bucket policies, and logical storage-part manifests remain required before the brief's free-cloud architecture can be accepted. Free projects cap uploaded objects at 50 MB; do not assume a 500 MB recording is a single allowed storage object. [Storage upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits).
+A dedicated free Supabase project now exists in sangha Org, with the initial migration applied and private workspace/RLS/storage recovery smoke checks passing. Unrelated projects were not modified. Object manifests split backend uploads into parts of at most 40 MiB. Checksummed browser upload resumption is implemented and live-tested. Broader long-audio acceptance remains unfinished. [Storage upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits).
 
 ## Release order
 

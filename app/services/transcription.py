@@ -1,6 +1,6 @@
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor,wait,FIRST_COMPLETED
 from pathlib import Path
 
 import httpx
@@ -67,7 +67,7 @@ def sentence_segments(words: list[dict]) -> list[dict]:
         if not text:
             continue
         current.append(word)
-        if re.search(r"[।!?\.॥]$", text):
+        if re.search(r"[।!?\.॥]$", text) or sum(len(row['text']) for row in current)>=1800 or current[-1]['end']-current[0]['start']>=45:
             output.append({"text": " ".join(row["text"] for row in current), "start_seconds": current[0]["start"], "end_seconds": current[-1]["end"]})
             current = []
     if current:
@@ -82,17 +82,25 @@ def transcribe_chunks(chunks: list[dict], on_chunk=None) -> list[dict]:
         raise TranscriptionError("No prepared audio chunks are available.")
     completed: dict[int, list[dict]] = {}
     with ThreadPoolExecutor(max_workers=3) as pool:
-        futures = {pool.submit(_transcribe_chunk, chunk): index for index, chunk in enumerate(chunks)}
-        failures = []
-        for future in as_completed(futures):
-            index = futures[future]
-            try:
-                result = future.result()
-                completed[index] = result
-                if on_chunk:
-                    on_chunk(index, result)
-            except Exception as exc:
-                failures.append(exc)
+        remaining=iter(enumerate(chunks));futures={};failures=[]
+        def submit_next():
+            try:index,chunk=next(remaining)
+            except StopIteration:return False
+            futures[pool.submit(_transcribe_chunk,chunk)]=index;return True
+        for _ in range(min(3,len(chunks))):submit_next()
+        while futures:
+            done,_=wait(futures,return_when=FIRST_COMPLETED)
+            for future in done:
+                index=futures.pop(future)
+                try:
+                    result=future.result();completed[index]=result
+                    if on_chunk:on_chunk(index,result)
+                except Exception as error:failures.append(error)
+            # Do not queue a whole long recording against an invalid key or failed provider.
+            # Already running successes still commit their checkpoints before returning.
+            if not failures:
+                for _ in range(3-len(futures)):
+                    if not submit_next():break
         if failures:
             raise TranscriptionError(str(failures[0]))
     results = [completed[index] for index in range(len(chunks))]

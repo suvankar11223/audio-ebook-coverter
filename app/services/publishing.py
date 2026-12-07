@@ -22,6 +22,8 @@ def make_docx(project) -> bytes:
     doc = Document()
     chapter_color, cover_color = _palette(project.template)
     doc.styles["Normal"].font.name = "Noto Serif Oriya"
+    doc.styles["Normal"].font.size = Pt(15)
+    doc.styles["Normal"].paragraph_format.line_spacing = 1.8
     doc.styles["Normal"]._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Noto Serif Oriya")
     section = doc.sections[0]
     section.page_width, section.page_height = Inches(5.83), Inches(8.27)
@@ -29,6 +31,7 @@ def make_docx(project) -> bytes:
     title = doc.add_heading(project.title, 0)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     for run in title.runs:
+        run.font.size = Pt(32)
         run.font.color.rgb = RGBColor.from_string(chapter_color)
         run.font.name = "Noto Serif Oriya"
         run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Noto Serif Oriya")
@@ -40,13 +43,14 @@ def make_docx(project) -> bytes:
         doc.add_page_break()
         heading = doc.add_heading(chapter.title, level=1)
         for run in heading.runs:
+            run.font.size = Pt(24)
             run.font.color.rgb = RGBColor.from_string(chapter_color)
             run.font.name = "Noto Serif Oriya"
             run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Noto Serif Oriya")
         for block in sorted(chapter.blocks, key=lambda item: item.position):
             paragraph = doc.add_paragraph(block.text)
-            paragraph.paragraph_format.line_spacing = 1.7
-            paragraph.paragraph_format.space_after = Pt(10)
+            paragraph.paragraph_format.line_spacing = 1.8
+            paragraph.paragraph_format.space_after = Pt(12)
             for run in paragraph.runs:
                 run.font.name = "Noto Serif Oriya"
                 run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Noto Serif Oriya")
@@ -57,7 +61,7 @@ def make_docx(project) -> bytes:
                 note.paragraph_format.space_after = Pt(9)
                 for run in note.runs:
                     run.font.name = "Noto Sans Oriya"
-                    run.font.size = Pt(8)
+                    run.font.size = Pt(11)
                     run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Noto Sans Oriya")
     stream = BytesIO()
     doc.save(stream)

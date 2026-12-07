@@ -7,7 +7,7 @@ import subprocess
 def main():
     tracked=subprocess.check_output(["git","ls-files","-z"]).decode().split("\0")
     problems=[]
-    patterns=[re.compile(r"gh[opusr]_[A-Za-z0-9]{20,}"),re.compile(r"sk-(?:proj-)?[A-Za-z0-9_-]{24,}"),re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")]
+    patterns=[re.compile(r"gh[opusr]_[A-Za-z0-9]{20,}"),re.compile(r"sk-(?:proj-)?[A-Za-z0-9_-]{24,}"),re.compile(r"sb_secret_[A-Za-z0-9_-]{20,}"),re.compile(r"postgres(?:ql)?(?:\+psycopg)?://[^\s:]+:[^\s@]+@"),re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")]
     for name in filter(None,tracked):
         path=Path(name)
         if path.parts[0] in {"data","backups","test-results",".venv"} or (path.name.startswith(".env") and path.name!=".env.example") or path.suffix in {".db",".sqlite",".sqlite3"}:

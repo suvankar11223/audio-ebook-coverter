@@ -1,0 +1,41 @@
+/* Reading-first defaults; older readers should not need browser zoom to work. */
+:root{--reading-size:22px;--reading-line:1.85;--muted:#53645a}
+.workspace-failure{padding:20px;background:#fff0dd;color:#704522;font-size:18px;line-height:1.8}.workspace-access{border-radius:5px;font-size:16px;white-space:normal;max-width:180px}
+.workspace-failure{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;position:relative;z-index:3}.workspace-failure .button{font-size:17px;min-height:44px}
+/* Keep supporting text legible against white and cream surfaces. */
+.main-area .welcome-copy,.main-area .date-line,.main-area .section-kicker,.main-area .breadcrumb,.main-area .project-card p,.main-area .project-card-bottom,.main-area .empty-state p,.main-area .stage-message,.main-area .block-source,.main-area .page-footer,.main-area .knowledge-placeholder,.main-area .audio-info small,.main-area .segment-time,.main-area .review-tag,.main-area .source-id,.main-area .ai-note,.main-area .workflow-step small{color:#53645a}
+.main-area input::placeholder,.main-area textarea::placeholder,.dialog-card input::placeholder,.dialog-card textarea::placeholder{color:#5e6e63;opacity:1}
+.sidebar .side-caption,.sidebar .privacy-card p,.sidebar .side-link{color:#c6d8ca}
+.auth-dialog h2,.dialog-head h2{font:500 26px/1.55 var(--serif)}.auth-dialog h2{font-size:28px}.auth-dialog p{font-size:18px;line-height:1.8}.auth-failure{padding:20px;background:#fff0dd;color:#704522;font-size:18px}.avatar{min-width:44px;min-height:44px;width:auto;padding:6px 10px;font-size:16px}
+body{font-size:18px;line-height:1.8}
+.main-area p,.main-area label,.main-area input,.main-area select,.main-area textarea,.main-area .author-box p:not(.section-kicker),.main-area .knowledge-composer select,.main-area .knowledge-composer textarea,.main-area .segment-edit-form textarea,.dialog-card label,.dialog-card input,.dialog-card input:not([type=radio]),.dialog-card .customize input,.dialog-card select,.dialog-card textarea{font-size:18px;line-height:1.8}
+.main-area .button,.dialog-card .button,.main-area .quiet-action,.main-area .back-button,.main-area #generate-draft,.dialog-card summary{font-size:17px;min-height:48px;padding:10px 15px;white-space:normal}
+.main-area .back-button{padding:8px 0;min-height:44px}
+.main-area .edit-segment{font-size:16px;padding:6px 0;min-height:40px}
+.main-area small,.main-area .section-kicker,.main-area .date-line,.main-area .breadcrumb,.main-area .progress-meta,.main-area .review-tag,.main-area .count-pill,.main-area .status-pill,.main-area .source-id,.main-area .ai-note,.main-area .knowledge-row small,.main-area .knowledge-row em,.main-area .audio-info strong,.main-area .audio-info small,.main-area .local-badge,.main-area .project-card p,.main-area .project-card-bottom,.main-area .page-footer,.main-area .page-footer span:first-child,.main-area .block-source,.main-area .transcript-head span,.main-area .knowledge-head>span,.main-area .knowledge-row>span,.main-area .knowledge-placeholder,.main-area .suggestion-pick>span,.main-area .suggestion-pick small,.main-area .suggested-block small,.dialog-card .section-kicker,.dialog-card .template-card b,.dialog-card .consent-note{font-size:16px;line-height:1.75}
+.main-area .audio-info strong,.main-area .project-progress p{font-size:16px;line-height:1.75}
+.main-area .block-source{padding:6px 10px}
+.main-area .knowledge-head>span{min-width:30px;height:30px;padding:0 6px}
+.main-area .knowledge-row{grid-template-columns:28px 1fr}
+.toast{font-size:17px;line-height:1.6;padding:12px 18px}
+.welcome-row h1{font-size:38px;line-height:1.38}
+.section-head h2{font-size:26px;line-height:1.5}
+.project-card h3{font-size:20px;line-height:1.5}
+.empty-state h3,.manuscript-empty h2{font-size:22px;line-height:1.5}
+.editor-heading h1{font-size:28px;line-height:1.5}
+.chapter-composer h3,.knowledge-composer h3,.writer-panel .knowledge-head h3,.panel-title h2,.transcript-head h3,.author-box h3,.transcribe-box strong{font-size:18px;line-height:1.55}
+.transcribe-icon{width:32px;height:32px;font-size:16px}
+.transcribe-box{grid-template-columns:34px 1fr;gap:4px 10px}
+.audio-play{height:36px;width:36px;font-size:14px}
+.content-block,.segment-text,.paragraph-edit textarea,.main-area .knowledge-row p,.suggested-block textarea{font-size:var(--reading-size);line-height:var(--reading-line);word-break:normal;overflow-wrap:anywhere;margin-bottom:1em}
+.chapter-heading h2{font-size:30px;line-height:1.55}.manuscript{padding:32px;max-width:80ch}
+.workflow-strip{overflow-x:auto}.workflow-step strong{font-size:17px}.workflow-step small{font-size:15px}.workflow-step{min-width:175px}.step-line{min-width:12px}
+.main-area .source-choice label{font-size:16px;padding:8px 10px;min-height:44px}.source-choice input,.transcript-pick input{width:20px;height:20px;flex-shrink:0}
+.main-area .segment-time{font-size:16px;min-height:48px}.segment-row{grid-template-columns:86px minmax(0,1fr)}.segment-list{max-height:440px}
+.dialog-card{width:min(680px,calc(100% - 24px));max-height:92vh}.dialog-card .field-label{font-size:17px}.check-line,.check-line small{font-size:16px!important}.upload-drop strong,.upload-drop small{font-size:17px;line-height:1.8;text-align:center}.upload-drop{padding:16px}
+.sidebar .brand-name{font-size:21px}.sidebar .brand-name small{font-size:11px;letter-spacing:.8px}.sidebar .nav-item{font-size:18px}.sidebar .nav-icon{font-size:20px}.sidebar .nav-count{font-size:16px}.sidebar .side-caption,.sidebar .privacy-card strong,.sidebar .privacy-card p,.sidebar .side-link{font-size:15px;line-height:1.6}.sidebar .version{font-size:11px}
+.editor-tabs{height:auto;min-height:64px;flex-wrap:wrap;font-size:17px;gap:14px;padding:12px 16px}.editor-tabs>span:first-child{min-height:38px}.editor-footer{flex-direction:column;align-items:stretch;font-size:17px}.editor-footer>div{flex-wrap:wrap}
+.reading-controls{padding:14px 18px;background:#edf3ec;border:1px solid #dfe5dc;margin:12px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.reading-controls label{display:flex;align-items:center;gap:10px}.reading-controls select{padding:8px 10px;border:1px solid #bdcdbb;border-radius:4px;background:white}.reading-controls span{font-size:16px;color:#5d725f}
+@media(max-width:1100px){.editor-grid{grid-template-columns:minmax(0,1fr)}.source-panel{order:2}}
+@media(max-width:800px){.sidebar .nav-item{font-size:0}.sidebar .side-caption{display:none}.manuscript{padding:22px}.topbar{height:auto;min-height:68px}.main-area .local-badge{display:none}}
+@media(max-width:560px){.editor-heading h1,.welcome-row h1{font-size:30px}.book-illustration{display:none}.section-head{align-items:center;flex-wrap:wrap}.section-head>.button{font-size:17px}.main-area .editor-actions .button{font-size:17px}.source-panel{padding:16px 12px}.chapter-composer form{flex-direction:column}.main-area .editor-tabs .quiet-action{font-size:17px}.main-area .page-footer,.main-area .page-footer span:first-child{font-size:15px}.main-area .source-choice{gap:8px}}

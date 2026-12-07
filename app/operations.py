@@ -13,7 +13,7 @@ from app.database import engine
 router = APIRouter()
 
 # These are implementation gaps, not configurable claims of readiness.
-PRODUCTION_BLOCKERS = ["user_authentication_and_ownership", "durable_object_storage", "durable_job_queue", "versioned_database_migrations", "native_odia_acceptance_evidence"]
+PRODUCTION_BLOCKERS = ["hosted_staging_acceptance", "public_abuse_controls", "native_odia_acceptance_evidence", "long_recording_failure_and_load_acceptance"]
 
 
 def dependency_checks() -> dict[str, bool]:
@@ -64,4 +64,4 @@ def version():
 
 @router.get("/api/v1/service-status")
 def service_status():
-    return {"mode": "local_pilot", "public_release_ready": False, "transcription": "configured_not_validated" if settings.sarvam_api_key else "not_configured", "publishing": "epub_docx_browser_pdf", "registration": "not_available"}
+    return {"mode": "private_guest_workspace" if settings.data_backend=='supabase' else "local_pilot", "public_release_ready": False, "transcription": "configured_not_validated" if settings.sarvam_api_key else "not_configured", "publishing": "epub_docx_browser_pdf", "registration": "not_required"}
