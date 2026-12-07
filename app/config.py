@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_publishable_key: str = ""
     supabase_secret_key: str = ""
+    workspace_signing_key: str = ""
     storage_part_bytes: int = 40 * 1024 * 1024
     max_stored_bytes: int = 850 * 1024 * 1024
     max_concurrent_jobs: int = 1

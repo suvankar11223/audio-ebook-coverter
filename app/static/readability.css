@@ -1,5 +1,6 @@
 /* Reading-first defaults; older readers should not need browser zoom to work. */
 :root{--reading-size:22px;--reading-line:1.85;--muted:#53645a}
+.workspace-failure{padding:20px;background:#fff0dd;color:#704522;font-size:18px;line-height:1.8}.workspace-access{border-radius:5px;font-size:16px;white-space:normal;max-width:180px}
 /* Keep supporting text legible against white and cream surfaces. */
 .main-area .welcome-copy,.main-area .date-line,.main-area .section-kicker,.main-area .breadcrumb,.main-area .project-card p,.main-area .project-card-bottom,.main-area .empty-state p,.main-area .stage-message,.main-area .block-source,.main-area .page-footer,.main-area .knowledge-placeholder,.main-area .audio-info small,.main-area .segment-time,.main-area .review-tag,.main-area .source-id,.main-area .ai-note,.main-area .workflow-step small{color:#53645a}
 .main-area input::placeholder,.main-area textarea::placeholder,.dialog-card input::placeholder,.dialog-card textarea::placeholder{color:#5e6e63;opacity:1}

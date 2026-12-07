@@ -3,15 +3,7 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const state = { projects: [], active: null, toastTimer: null, health: null };
 const dialog = $("#new-dialog");
 const audio = $("#source-audio");
-let renewingAudio=false;
-audio.addEventListener('error',async()=>{
-  if(!state.health?.auth_required||!state.active||renewingAudio)return;
-  renewingAudio=true;
-  const projectId=state.active.id;
-  try{const link=await api(`/api/projects/${projectId}/audio-link`);if(state.active?.id===projectId)audio.src=link.url;}
-  catch(error){toast(error.message,true);}
-  finally{setTimeout(()=>{renewingAudio=false;},5000);}
-});
+
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -64,7 +56,7 @@ function renderEditor() {
   $("#project-stage").textContent = statusLabel(project); $("#project-duration").textContent = `${project.chunks.length}ଟି ଅଡିଓ ଅଂଶ`;
   $("#stage-message").textContent = project.error_message ? `${project.stage_message} ${project.error_message}` : project.stage_message;
   const percent = project.status === "ready_for_transcription" || project.status === "transcript_review" ? 58 : project.status === "processing" ? 35 : project.status === "failed" ? 12 : 8;
-  $("#progress-fill").style.width = `${percent}%`; const audioUrl = `/api/projects/${project.id}/audio`; if (!state.health?.auth_required && audio.getAttribute("src") !== audioUrl) audio.src = audioUrl; if (state.health?.auth_required && audio.dataset.project !== project.id) { audio.dataset.project=project.id; api(`/api/projects/${project.id}/audio-link`).then(link=>{if(state.active?.id===project.id)audio.src=link.url;}).catch(error=>toast(error.message,true)); }
+  $("#progress-fill").style.width = `${percent}%`; const audioUrl = `/api/projects/${project.id}/audio`; if(audio.getAttribute("src")!==audioUrl)audio.src=audioUrl;
   const canRestart = project.status === "failed" || (project.status === "uploaded" && !project.chunks.length);
   $("#retry-project").classList.toggle("hidden", !canRestart);
   $("#retry-project").textContent = project.status === "uploaded" ? "ଧ୍ୱନି ପ୍ରସ୍ତୁତ କରନ୍ତୁ ↗" : "ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ ↻";
@@ -122,6 +114,8 @@ function renderEditor() {
   $("#play-source").onclick = () => { audio.currentTime = 0; audio.play(); };
 }
 async function createProject(event) {
+  const selected=$('#audio-file').files[0];
+  if(!recordingIsValid(selected)){event.preventDefault();return;}
   event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); const button = $("#create-button"); button.disabled = true; button.textContent = "ରେକର୍ଡିଂ ଅପଲୋଡ୍ ହେଉଛି…";
   try { const project = await api("/api/projects/upload", { method:"POST", body:data }); dialog.close(); form.reset(); $("#file-label").textContent="ଅଡିଓ କିମ୍ବା ଭିଡିଓ ଫାଇଲ୍ ଟାଣି ଆଣନ୍ତୁ"; await refreshProjects(); await openProject(project.id); try { await api(`/api/projects/${project.id}/prepare`,{method:"POST"}); state.active=await api(`/api/projects/${project.id}`);renderEditor();watchProject(project.id);toast("ରେକର୍ଡିଂ ଯୋଡ଼ାଗଲା। ଅଡିଓ ପ୍ରସ୍ତୁତି ଆରମ୍ଭ ହୋଇଛି।"); } catch(error) { state.active=await api(`/api/projects/${project.id}`);renderEditor();toast(`ରେକର୍ଡିଂ ସଞ୍ଚିତ ଅଛି। ପ୍ରସ୍ତୁତି ଆରମ୍ଭ ହୋଇନି: ${error.message}`,true); } }
   catch(error){toast(error.message,true);} finally{button.disabled=false;button.innerHTML="ପୁସ୍ତକ ତିଆରି କରନ୍ତୁ <span>→</span>";}
@@ -168,7 +162,13 @@ async function verifyProject() {
 async function download(format) { if(!state.active)return;try{const response=await fetch(`/api/projects/${state.active.id}/export/${format}`);if(!response.ok){const body=await response.json();throw new Error(body.detail||"ରପ୍ତାନି ବିଫଳ।");}const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${state.active.title}.${format}`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(error){toast(error.message,true);} }
 function openNewDialog(){dialog.showModal();setTimeout(()=>$("#project-title").focus(),60);}
 $("#new-book").addEventListener("click",openNewDialog);$("#empty-new").addEventListener("click",openNewDialog);$$("[data-close]").forEach(button=>button.addEventListener("click",()=>dialog.close()));$("#new-project-form").addEventListener("submit",createProject);
-$("#audio-file").addEventListener("change",event=>{const file=event.target.files[0];if(file)$("#file-label").textContent=file.name;});
+function recordingIsValid(file){
+  if(!file){toast('ଅଡିଓ କିମ୍ବା MP4 ଭିଡିଓ ବାଛନ୍ତୁ।',true);return false;}
+  if(!/\.(mp3|wav|m4a|mp4|ogg|opus|webm)$/i.test(file.name)){toast('Choose an MP4 video or MP3, WAV, M4A, OGG, OPUS, or WebM recording.',true);return false;}
+  if(file.size>500*1024*1024){toast('ଫାଇଲ୍ 500 MB ଠାରୁ ବଡ଼। Choose a smaller recording.',true);return false;}
+  return true;
+}
+$("#audio-file").addEventListener("change",event=>{const file=event.target.files[0];if(recordingIsValid(file))$("#file-label").textContent=file.name;else{event.target.value='';$("#file-label").textContent='ଅଡିଓ କିମ୍ବା MP4 ଭିଡିଓ ବାଛନ୍ତୁ';}});
 const dropZone=$(".upload-drop");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging");}));["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging");if(name==="drop"&&event.dataTransfer.files.length){$("#audio-file").files=event.dataTransfer.files;$("#audio-file").dispatchEvent(new Event("change"));}}));
 $("#back-library").addEventListener("click",()=>{showView("library");refreshProjects();});$("#toggle-manual").addEventListener("click",()=>$("#segment-form").classList.toggle("hidden"));$("#segment-form").addEventListener("submit",saveSegments);$("#chapter-form").addEventListener("submit",saveChapter);$("#transcribe-button").addEventListener("click",startTranscription);$("#verify-project").addEventListener("click",verifyProject);
 $("#knowledge-form").addEventListener("submit",saveKnowledge);

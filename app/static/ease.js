@@ -7,14 +7,17 @@ const custom = document.createElement('details');
 custom.className = 'customize';
 custom.innerHTML = '<summary>ନିଜ ପସନ୍ଦରେ ସଜାନ୍ତୁ · Customize</summary>';
 $('.consent-note', setup).before(custom);
-custom.append(styleLabel, templateLabel, templates);
-const contextFields = document.createElement('div');
-contextFields.innerHTML = `<label class="field-label">ବକ୍ତା · Speaker<input name="speaker" maxlength="240" autocomplete="off"/></label><label class="field-label">ସ୍ଥାନ / ଅବସର · Occasion<input name="occasion" maxlength="240" autocomplete="off"/></label><label class="field-label">ନାମ ଓ ବିଶେଷ ଶବ୍ଦ · Common terms<textarea name="glossary" maxlength="4000" rows="2"></textarea></label><label class="check-line"><input id="remember-speaker" type="checkbox"/> ଏହି ବ୍ରାଉଜର୍‌ରେ ମନେ ରଖନ୍ତୁ · Remember on this device</label>`;
-custom.append(contextFields);
+const categoryLabel=$('select[name=category]',setup).closest('label');
+custom.append(categoryLabel,styleLabel,templateLabel,templates);
+$('.form-row',setup)?.remove();
 const permissionFields = document.createElement('div');
 permissionFields.innerHTML = `<label class="check-line"><input type="checkbox" name="rights_confirmed" value="true" required/> ଏହି ରେକର୍ଡିଂରୁ ପୁସ୍ତକ କରିବା ପାଇଁ ମୋର ଅନୁମତି ଅଛି।<small>I have permission to process and publish this recording.</small></label><label class="check-line"><input type="checkbox" name="local_only" value="true"/> ବ୍ୟକ୍ତିଗତ ରେକର୍ଡିଂ · Keep on this computer<small>Cloud transcription and AI writing will be disabled. You can add your own transcript.</small></label>`;
 $('.consent-note', setup).replaceWith(permissionFields);
-$('#audio-file').accept = '.mp3,.wav,.m4a,.mp4,.ogg,.opus,.webm,audio/*,video/mp4';
+custom.append($('input[name=local_only]',setup).closest('label'));
+$('label[for=project-title]',setup).textContent='ପୁସ୍ତକର ନାମ · Optional';
+$('.upload-drop strong').textContent='ଅଡିଓ କିମ୍ବା MP4 ଭିଡିଓ ବାଛନ୍ତୁ';
+// Let Windows show all files, including MP4; validate the selected file ourselves.
+$('#audio-file').removeAttribute('accept');
 $('.upload-drop small').textContent = 'MP3 · WAV · M4A · MP4 · OGG · OPUS · WebM';
 $('#project-title').required = false;
 $('#project-title').placeholder = 'ପୁସ୍ତକର ନାମ (ପରେ ମଧ୍ୟ ବଦଳାଇପାରିବେ)';
@@ -27,17 +30,8 @@ $('select[name=category]', setup).addEventListener('change', categoryDefaults);
 setup.addEventListener('submit', () => {
   if (!$('#project-title').value.trim()) $('#project-title').value = $('#audio-file').files[0]?.name.replace(/\.[^.]+$/, '') || 'ନୂଆ ପୁସ୍ତକ';
   categoryDefaults();
-  if ($('#remember-speaker').checked) {
-    try { localStorage.setItem('katharu-speaker', JSON.stringify(Object.fromEntries(['speaker','occasion','glossary'].map(name => [name, $(`[name=${name}]`,setup).value])))); } catch {}
-  } else { try { localStorage.removeItem('katharu-speaker'); } catch {} }
 }, true);
-dialog.addEventListener('toggle', () => {
-  if (!dialog.open) return;
-  try {
-    const remembered = JSON.parse(localStorage.getItem('katharu-speaker') || 'null');
-    if (remembered) { ['speaker','occasion','glossary'].forEach(name => $(`[name=${name}]`,setup).value = remembered[name] || ''); $('#remember-speaker').checked = true; }
-  } catch {}
-});
+
 
 let clipEnd = null;
 audio.addEventListener('timeupdate', () => { if (clipEnd !== null && audio.currentTime >= clipEnd) { audio.pause(); clipEnd = null; } });

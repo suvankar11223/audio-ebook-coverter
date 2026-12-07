@@ -11,7 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 from urllib.parse import quote
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, UploadFile, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, UploadFile, Request, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse, Response
@@ -30,6 +30,7 @@ from app.services.editorial_ai import EditorialAIError, draft_paragraphs, sugges
 from app.operations import router as operations_router
 from app.services.cloud_storage import persist_file, ensure_original, delete_project_objects, restore_file
 from app.models import StorageAsset, ProcessingJob
+from app.private_workspace import Actor,current_actor,issue,verify,save_cookie
 
 
 @asynccontextmanager
@@ -75,6 +76,8 @@ async def production_gate(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
+    if request.url.path.startswith('/api/'):
+        response.headers['Cache-Control']='private, no-store'
     return response
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static"), name="assets")
 ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".mp4", ".ogg", ".opus", ".webm"}
@@ -130,12 +133,27 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "auth_required":settings.data_backend=="supabase", "transcription_configured": bool(settings.sarvam_api_key), "editorial_ai_configured": bool(settings.sarvam_api_key), "editorial_model": settings.sarvam_llm_model, "ffmpeg_available": shutil.which("ffmpeg") is not None, "ffprobe_available": shutil.which("ffprobe") is not None}
+    return {"status": "ok", "accounts_required":False, "transcription_configured": bool(settings.sarvam_api_key), "editorial_ai_configured": bool(settings.sarvam_api_key), "editorial_model": settings.sarvam_llm_model, "ffmpeg_available": shutil.which("ffmpeg") is not None, "ffprobe_available": shutil.which("ffprobe") is not None}
 
 
-@app.get("/api/client-config")
-def client_config():
-    return {"cloud":settings.data_backend=="supabase","supabase_url":settings.supabase_url,"publishable_key":settings.supabase_publishable_key}
+@app.get('/api/workspace')
+def workspace(actor:Actor=Depends(current_actor)):
+    return {'cloud':settings.data_backend=='supabase','accounts_required':False}
+
+
+@app.get('/api/workspace/recovery')
+def workspace_recovery(actor:Actor=Depends(current_actor)):
+    if settings.data_backend=='local':raise HTTPException(404,'Local files stay on this computer.')
+    return {'token':issue(actor.id)}
+
+
+@app.post('/api/workspace/restore')
+def restore_workspace(response:Response,token:str=Body(...,embed=True,max_length=1024),actor:Actor=Depends(current_actor)):
+    if settings.data_backend=='local':raise HTTPException(404,'Recovery links are for private cloud workspaces.')
+    try:workspace_id=verify(token)
+    except (ValueError,KeyError,TypeError):raise HTTPException(400,'Invalid or expired private workspace link.') from None
+    save_cookie(response,workspace_id)
+    return {'restored':True}
 
 
 def schedule_job(project_id,kind,background):
@@ -207,6 +225,8 @@ def _run_preprocessing(project_id: str):
         db.commit()
         try:
             project.original_path=str(ensure_original(project))
+            if settings.data_backend=='supabase':
+                persist_file(project.id,project.user_id,'original',Path(project.original_path),'recordings')
             def save_audio_chunk(index: int, chunk: dict):
                 if settings.data_backend=="supabase":persist_file(project.id,project.user_id,f"chunk-{chunk['chunk_id']}",Path(chunk['path']),"audio-chunks")
                 updated_chunks = list(project.chunks or [])
@@ -264,14 +284,6 @@ def get_audio(project_id: str, db: Session = Depends(get_db)):
     try:path=ensure_original(project)
     except Exception:raise HTTPException(503,"Recording is temporarily unavailable; completed data remains saved.") from None
     return FileResponse(path, media_type=mimetypes.guess_type(project.original_filename)[0] or "application/octet-stream")
-
-
-@app.get("/api/projects/{project_id}/audio-link")
-def audio_link(project_id:str,db:Session=Depends(get_db)):
-    project=_load_project(db,project_id)
-    if settings.data_backend=='local':return {'url':f'/api/projects/{project_id}/audio'}
-    from app.media_tickets import issue
-    return {'url':f'/api/projects/{project_id}/audio?ticket={issue(project.user_id,project_id)}','expires_in':120}
 
 
 @app.get("/api/projects/{project_id}/preferences")

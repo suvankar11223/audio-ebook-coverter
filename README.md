@@ -4,7 +4,7 @@ A local-first Odia audio publishing studio. It prepares long recordings, can tra
 
 Deployment work is tracked in [deployment.md](docs/deployment.md), automated checks in [testing.md](docs/testing.md), and offline backup/restore in [recovery-runbook.md](docs/recovery-runbook.md). Run `docker compose up --build -d` for the local Linux container. Runtime package versions are pinned in `requirements.lock`; direct dependency names are in `requirements.in`. The container base and operating-system security packages are updated at build time and are not a byte-for-byte image lock.
 
-**Public deployment is intentionally blocked:** the private Supabase preview now implements Auth, ownership/RLS, private storage, persistent jobs, and migrations. `APP_ENV=production` still returns HTTP 503 pending hosted staging, long-recording recovery/load acceptance, browser upload resume, and native Odia acceptance. See [cloud setup and verified limits](docs/cloud-setup.md).
+**Public deployment is intentionally blocked:** the private Supabase preview now implements account-free private workspaces, ownership/RLS, private storage, persistent jobs, and migrations. `APP_ENV=production` still returns HTTP 503 pending hosted staging, long-recording recovery/load acceptance, browser upload resume, and native Odia acceptance. See [cloud setup and verified limits](docs/cloud-setup.md).
 
 This repository is a working pilot foundation. It does not claim that AI editorial generation, literary quality, or knowledge-completeness has been validated. Chapters and literary paragraphs are written or reviewed by the editor; the application stores their source links and checks those links before export.
 
@@ -46,7 +46,7 @@ See `.env.example` for limits and chunk settings. Leave `SARVAM_API_KEY` empty t
 
 `app/main.py` exposes project, recording, transcript, chapter, source verification, and export routes. `app/services/audio_processing.py` handles FFmpeg probing, normalization, silence detection, and chunk creation. `app/services/transcription.py` is the Sarvam adapter. `app/services/publishing.py` writes EPUB and DOCX. SQLAlchemy stores project metadata, transcript segments, chapters, content blocks, source IDs, chunk checkpoints, and stage status.
 
-Local mode uses HTTP background tasks and SQLite. Supabase mode uses authenticated ownership, RLS, versioned SQL migrations, private part manifests, an 850 MiB storage reservation budget, and persistent leased jobs. See [cloud setup](docs/cloud-setup.md) for configuration, tested behavior, and remaining public-release requirements. Bind local operation to `127.0.0.1`.
+Local mode uses HTTP background tasks and SQLite. Supabase mode uses private workspace ownership, RLS, versioned SQL migrations, private part manifests, an 850 MiB storage reservation budget, and persistent leased jobs. See [cloud setup](docs/cloud-setup.md) for configuration, tested behavior, and remaining public-release requirements. Bind local operation to `127.0.0.1`.
 
 ## Odia quality and feasibility work still required
 
@@ -56,4 +56,4 @@ The Sarvam integration is an adapter choice to evaluate, not an endorsement that
 
 ## Data and rights
 
-This local app has no sign-in or multi-tenant isolation. Treat its data directory as private to the operating-system account. Back it up securely or delete it intentionally. Before uploading, confirm permission to process and publish the recording, especially private conversations and copyrighted lectures. Cloud transcription sends audio to the configured provider under its current terms.
+Local mode has no sign-in and stores files in the operating-system account. Cloud mode also requires no sign-in, but separates private workspaces with HttpOnly browser cookies and RLS. Save the private access link to recover a workspace after clearing browser data or changing devices. Treat the local data directory as private to the operating-system account. Back it up securely or delete it intentionally. Before uploading, confirm permission to process and publish the recording, especially private conversations and copyrighted lectures. Cloud transcription sends audio to the configured provider under its current terms.

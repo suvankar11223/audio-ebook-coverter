@@ -1,3 +1,7 @@
+# Current upload update — 8 December 2026
+
+Upload now asks only for the recording file, an optional title and recording permission. Speaker, occasion, common terms and remembered-speaker fields are removed. Category/design/privacy choices are under Customize. The picker shows all files, with extension/size validation after selection, including MP4 videos. There are no accounts or login screens; private browser workspaces and optional saved access links separate customers. Earlier implementation notes below are historical where they differ.
+
 # Ease of use upgrades
 
 Recording setup now asks for a file, an optional title, category, permission, and privacy choice. Style and template settings are inside Customize. Outside Customize, spiritual recordings use the spiritual template and other categories use classic. An omitted title comes from the filename. OGG, Opus, and WebM are accepted alongside MP3/WAV/M4A/MP4, so exported voice notes can be selected in the normal file picker.

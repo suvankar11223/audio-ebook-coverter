@@ -1,6 +1,6 @@
 # Deployment foundation validation — 8 December 2026
 
-Cloud-preview update: 24 backend tests passed; desktop and narrow Edge/Chromium workflows passed with larger typography and real downloads. Real Supabase Auth, two-user API/Data API/private-object isolation, playback tamper rejection, FFmpeg preparation, persistent job creation, original restoration, and EPUB/DOCX restoration after cache removal passed using temporary fixtures, which were cleaned up. Python and npm runtime audits reported no known vulnerabilities at check time. See [cloud setup](cloud-setup.md). The earlier 19-test/remote-CI evidence below belongs to the preceding foundation commit; it does not validate the current unmerged cloud changes.
+Account-free preview update: the full local suite passed 26 tests, including mobile file-picker upload and real FFmpeg audio preparation for WAV and uppercase-extension MP4, followed by EPUB/DOCX downloads. Real private cloud smoke passed separate browser workspaces, PostgreSQL RLS, private audio, persistent worker processing, FFmpeg, cold-cache original/EPUB/DOCX recovery, and access-link transfer/tamper rejection. Its book fixture was deleted; no Auth accounts, email or AI calls were used. The simplified Python-only deployment image built successfully. Earlier Auth/SDK experiments and the 19-test foundation evidence below describe preceding implementations; see [current account-free setup](cloud-setup.md).
 
 ## Executed locally
 

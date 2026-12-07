@@ -1,6 +1,6 @@
 # Project audit — 8 December 2026
 
-Update: the private cloud preview now has Supabase Auth, ownership/RLS, private object manifests, durable job leases, and applied migrations. Real two-user isolation and cold-cache ebook recovery checks passed. The website now has 18 px UI text and 22 px default reading text with a reading-size control. See [current cloud status](cloud-setup.md); the earlier audit below records the local baseline and outstanding product-quality work, and its earlier missing-cloud statements are superseded by that update.
+Update: the private cloud preview now has account-free browser workspaces, ownership/RLS, private object manifests, durable job leases, and applied migrations. Real two-workspace isolation and cold-cache ebook recovery checks passed. The website now has 18 px UI text and 22 px default reading text with a reading-size control. See [current cloud status](cloud-setup.md); the earlier audit below records the local baseline and outstanding product-quality work, and its earlier missing-cloud statements are superseded by that update.
 
 ## Local access: repaired and verified
 

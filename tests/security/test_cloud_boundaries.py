@@ -1,33 +1,48 @@
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
-from starlette.requests import Request
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.auth import current_actor
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import Base,SessionLocal,engine
+from app.main import app
 from app.models import Project
-from app import media_tickets
+from app import private_workspace
 
 
-def test_playback_tickets_expire_and_are_bound_to_one_recording(monkeypatch):
-    monkeypatch.setattr(settings,'supabase_secret_key','test-signing-key')
-    owner,project=str(uuid4()),str(uuid4())
-    token=media_tickets.issue(owner,project)
-    assert media_tickets.verify(token,project)==owner
-    for altered,pid in [(token+'x',project),(token,str(uuid4()))]:
-        with pytest.raises(ValueError):media_tickets.verify(altered,pid)
-    monkeypatch.setattr(media_tickets.time,'time',lambda:4_000_000_000)
-    with pytest.raises(ValueError):media_tickets.verify(token,project)
+def test_recovery_links_expire_and_cannot_be_forged(monkeypatch):
+    owner=str(uuid4());token=private_workspace.issue(owner)
+    assert private_workspace.verify(token)==owner
+    with pytest.raises(ValueError):private_workspace.verify(token+'x')
+    monkeypatch.setattr(private_workspace.time,'time',lambda:4_000_000_000)
+    with pytest.raises(ValueError):private_workspace.verify(token)
 
 
-def test_cloud_auth_does_not_accept_forged_bearer_or_playback_for_other_routes(monkeypatch):
+def test_no_login_required_but_other_browser_cannot_read_or_change_private_books(monkeypatch):
+    Base.metadata.create_all(engine)
     monkeypatch.setattr(settings,'data_backend','supabase')
-    request=Request({'type':'http','method':'GET','path':'/api/projects','query_string':b'ticket=forged','headers':[]})
-    with pytest.raises(HTTPException) as error:current_actor(request,'')
-    assert error.value.status_code==401
+    with SessionLocal() as db:
+        owner=str(uuid4());row=Project(user_id=owner,original_filename='sample.wav',original_path='sample.wav',file_size=1)
+        db.add(row);db.commit();pid=row.id
+    first=TestClient(app);other=TestClient(app)
+    try:
+        first.cookies.set(private_workspace.COOKIE,private_workspace.issue(owner))
+        bootstrap=other.get('/api/workspace')
+        assert bootstrap.status_code==200 and bootstrap.json()['accounts_required'] is False
+        cookie=bootstrap.headers['set-cookie'].lower();assert 'httponly' in cookie and 'samesite=strict' in cookie
+        assert first.get('/api/projects/'+pid).status_code==200
+        assert other.get('/api/projects/'+pid).status_code==404
+        assert other.delete('/api/projects/'+pid).status_code==404
+        assert first.delete('/api/projects/'+pid,headers={'Origin':'https://attacker.invalid'}).status_code==403
+        saved=first.get('/api/workspace/recovery').json()['token']
+        assert other.post('/api/workspace/restore',json={'token':saved+'x'}).status_code==400
+        assert other.post('/api/workspace/restore',json={'token':saved}).status_code==200
+        assert other.get('/api/projects/'+pid).status_code==200
+        assert first.get('/api/workspace/recovery').headers['cache-control']=='private, no-store'
+    finally:
+        first.close();other.close()
+        with SessionLocal() as db:db.delete(db.get(Project,pid));db.commit()
 
 
 def test_sessions_hide_other_owners_on_repeated_transactions():

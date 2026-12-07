@@ -14,7 +14,8 @@ import pytest
 
 
 @pytest.mark.e2e
-def test_recording_to_downloads(tmp_path):
+@pytest.mark.parametrize('recording_format',['wav','mp4'])
+def test_recording_to_downloads(tmp_path,recording_format):
     from playwright.sync_api import sync_playwright, expect
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
@@ -35,6 +36,10 @@ def test_recording_to_downloads(tmp_path):
         recording=tmp_path/"sample.wav"
         with wave.open(str(recording),"wb") as audio:
             audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(16000);audio.writeframes(b"\0\0"*32000)
+        if recording_format=='mp4':
+            video=tmp_path/'sample.MP4'
+            subprocess.run(['ffmpeg','-y','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=black:s=160x90:r=10','-i',str(recording),'-t','2','-c:v','mpeg4','-c:a','aac','-shortest',str(video)],check=True,capture_output=True,timeout=30)
+            recording=video
         with sync_playwright() as playwright:
             kind=os.environ.get("E2E_BROWSER","chromium")
             options={"headless":True}
@@ -45,14 +50,20 @@ def test_recording_to_downloads(tmp_path):
             page=context.new_page();errors=[];external_requests=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
             page.on("request",lambda request:external_requests.append(request.url) if request.url.startswith(("https://","http://")) and not request.url.startswith(url) else None)
-            artifacts=Path("test-results")/f"{kind}-{'mobile' if os.environ.get('E2E_MOBILE')=='1' else 'desktop'}";artifacts.mkdir(parents=True,exist_ok=True)
+            artifacts=Path("test-results")/f"{kind}-{'mobile' if os.environ.get('E2E_MOBILE')=='1' else 'desktop'}-{recording_format}";artifacts.mkdir(parents=True,exist_ok=True)
             try:
                 page.goto(url)
+                expect(page.locator('#account-form')).to_have_count(0)
+                expect(page.locator('input[type=password]')).to_have_count(0)
                 page.locator("#new-book").click()
                 expect(page.locator("details.customize")).not_to_have_attribute("open", "")
+                assert page.locator('#audio-file').get_attribute('accept') is None
+                expect(page.locator('[name=speaker],[name=occasion],[name=glossary],#remember-speaker')).to_have_count(0)
                 page.locator("#project-title").fill("ଜୀବନର ମୂଲ୍ୟ")
-                page.locator("#audio-file").set_input_files(str(recording))
+                with page.expect_file_chooser() as chooser:page.locator('.upload-drop').click()
+                chooser.value.set_files(str(recording))
                 page.locator("input[name=rights_confirmed]").check()
+                page.locator('details.customize summary').click()
                 page.locator("input[name=local_only]").check()
                 page.locator("#create-button").click()
                 expect(page.locator("#editor-title")).to_have_text("ଜୀବନର ମୂଲ୍ୟ",timeout=30000)

@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker, with_loader_criteria
 
 from app.config import settings
-from app.auth import Actor, current_actor
+from app.private_workspace import Actor, current_actor
 
 
 class Base(DeclarativeBase):
@@ -38,7 +38,6 @@ def apply_owner_filter(execute_state):
 def get_db(actor: Actor = Depends(current_actor)) -> Generator[Session, None, None]:
     db = SessionLocal()
     db.info["actor_id"]=actor.id
-    db.info["actor_token"]=actor.token
     try:
         yield db
     finally:
