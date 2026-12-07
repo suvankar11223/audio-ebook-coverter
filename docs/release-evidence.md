@@ -26,8 +26,14 @@ The tests create synthetic audio and manually authored Odia text. They do not me
 
 - Real consented long Odia recordings, live provider evaluations, quota budgets, and native-reader acceptance.
 - EPUBCheck and reader/device shaping validation; DOCX font embedding; server-generated PDF.
-- Firefox/WebKit and mobile configurations are authored in CI; their remote results must be checked on the exact pushed commit.
+- Physical Android/iPhone trials and native-reader rendering acceptance remain required; browser engine/viewport CI is not a substitute.
 - Public staging/production, independent-network access, registration/login, Supabase/RLS integration, logical storage-part recovery, and durable queue recovery.
 - Compatible cloud rollback, remote database restore, load/fault injection at deployment scale, and real beta-user tasks.
 
 No production-readiness percentage is assigned. The production release preflight intentionally fails while the implementation blockers remain. Dependency advisories and successful local tests are evidence for this foundation, not a guarantee of security or AI fidelity.
+
+## Executed on GitHub Actions
+
+Code commit `b4e5b25562e765142d2b18a00008812784a62275` passed [CI run 47901061811](https://github.com/suvankar11223/audio-ebook-coverter/actions/runs/47901061811): backend, Linux container, desktop Chromium/Firefox/WebKit, narrow Chromium, and narrow WebKit. The exact running container commit was checked in CI. [Dependency security run 47901064647](https://github.com/suvankar11223/audio-ebook-coverter/actions/runs/47901064647) also passed. Traces and screenshots are attached to the workflow artifacts with seven-day retention.
+
+The initial unrelated Dependabot bootstrap run reported a startup failure with no jobs. It is not counted as a successful update scan, and it did not prevent the explicitly started CI/security runs from completing successfully. Review future dependency update PRs through the same required checks.
